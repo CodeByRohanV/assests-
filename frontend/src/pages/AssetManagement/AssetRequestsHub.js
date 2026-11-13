@@ -100,7 +100,11 @@ const AssetRequestsHub = ({ initialTab }) => {
 
   // Filters matching COO Screenshot
   const [searchTerm, setSearchTerm] = useState('');
-  const [statusFilter, setStatusFilter] = useState(activeTab === 'team' ? 'PENDING_MANAGER_APPROVAL' : 'ALL');
+  const [statusFilter, setStatusFilter] = useState(
+    activeTab === 'team' 
+      ? 'PENDING_MANAGER_APPROVAL' 
+      : (activeTab === 'all' ? 'PENDING_IT_ADMIN_REVIEW' : 'ALL')
+  );
   const [categoryFilter, setCategoryFilter] = useState('ALL');
   const [dateRangeFilter, setDateRangeFilter] = useState('90');
   const [teamMemberFilter, setTeamMemberFilter] = useState('ALL');
@@ -108,6 +112,8 @@ const AssetRequestsHub = ({ initialTab }) => {
   useEffect(() => {
     if (activeTab === 'team') {
       setStatusFilter('PENDING_MANAGER_APPROVAL');
+    } else if (activeTab === 'all') {
+      setStatusFilter('PENDING_IT_ADMIN_REVIEW');
     } else {
       setStatusFilter('ALL');
     }
@@ -262,7 +268,7 @@ const AssetRequestsHub = ({ initialTab }) => {
       case 'PENDING_IT_ADMIN_REVIEW':
       case 'APPROVED':
         return {
-          label: 'Pending IT review',
+          label: 'Approved by Manager',
           pillClass: 'arh-pill-indigo',
           progressPct: 50,
           pendingWith: 'IT / Admin'
@@ -339,6 +345,16 @@ const AssetRequestsHub = ({ initialTab }) => {
           matchesStatus = r.status === 'PENDING_MANAGER_APPROVAL' || r.status === 'SUBMITTED' || r.status === 'PENDING';
         } else if (statusFilter === 'APPROVED') {
           matchesStatus = r.status === 'APPROVED' || r.status === 'PENDING_IT_ADMIN_REVIEW' || r.status === 'ASSET_RESERVED' || r.status === 'ALLOCATED' || r.status === 'CLOSED';
+        } else if (statusFilter === 'REJECTED') {
+          matchesStatus = r.status === 'REJECTED';
+        }
+      } else if (activeTab === 'all') {
+        if (statusFilter === 'PENDING_IT_ADMIN_REVIEW') {
+          matchesStatus = r.status === 'PENDING_IT_ADMIN_REVIEW' || r.status === 'APPROVED';
+        } else if (statusFilter === 'PENDING_MANAGER_APPROVAL') {
+          matchesStatus = r.status === 'PENDING_MANAGER_APPROVAL' || r.status === 'SUBMITTED' || r.status === 'PENDING';
+        } else if (statusFilter === 'ALLOCATED') {
+          matchesStatus = r.status === 'ALLOCATED' || r.status === 'CLOSED';
         } else if (statusFilter === 'REJECTED') {
           matchesStatus = r.status === 'REJECTED';
         }
@@ -431,13 +447,56 @@ const AssetRequestsHub = ({ initialTab }) => {
     }
   };
 
+  const handleOpenAssignModal = (req) => {
+    const reqCat = (req.category || '').toLowerCase();
+    
+    // Auto-match an available in-stock inventory asset matching the category if possible
+    const matching = availableAssets.find(a => {
+      const aCat = (a.subCategory?.name || a.category?.name || a.notes || '').toLowerCase();
+      if (reqCat.includes('laptop')) {
+        return aCat.includes('laptop') || aCat.includes('macbook') || aCat.includes('dell') || aCat.includes('latitude') || aCat.includes('thinkpad');
+      }
+      if (reqCat.includes('monitor') || reqCat.includes('display')) {
+        return aCat.includes('monitor') || aCat.includes('display') || aCat.includes('ultrasharp');
+      }
+      if (reqCat.includes('phone') || reqCat.includes('mobile')) {
+        return aCat.includes('phone') || aCat.includes('mobile') || aCat.includes('iphone');
+      }
+      return false;
+    });
+
+    const chosenAssetId = matching ? String(matching.id) : (availableAssets.length > 0 ? String(availableAssets[0].id) : '');
+
+    // Default accessories based on category
+    let defaultAccessories = 'Power adapter and standard cables';
+    if (reqCat.includes('laptop')) {
+      defaultAccessories = '65W USB-C Charger, Power Cable, Laptop Sleeve, USB-C Multiport Hub';
+    } else if (reqCat.includes('monitor')) {
+      defaultAccessories = 'HDMI Cable, DisplayPort Cable, Power Cord, Monitor Stand';
+    } else if (reqCat.includes('phone') || reqCat.includes('mobile')) {
+      defaultAccessories = 'USB-C Cable, Fast Charging Adapter, Protective Case';
+    } else if (reqCat.includes('headset') || reqCat.includes('access')) {
+      defaultAccessories = 'Audio Cable, Charging Cable, Carrying Case';
+    }
+
+    setAllocateModal({
+      isOpen: true,
+      request: req,
+      selectedAssetId: chosenAssetId,
+      condition: 'GOOD',
+      accessories: defaultAccessories,
+      returnDate: '',
+      deliveryDetails: 'Direct handover at Bangalore IT Support Desk (Desk #12)',
+    });
+  };
+
   const handleAllocateSubmit = async () => {
     const { request, selectedAssetId, condition, accessories, returnDate, deliveryDetails } = allocateModal;
     if (!request) return;
 
     const targetAssetId = selectedAssetId || request.reservedAssetId;
     if (!targetAssetId) {
-      showToast('Please select or verify the asset being allocated.');
+      showToast('Please select an in-stock asset from inventory to assign.');
       return;
     }
 
@@ -451,12 +510,24 @@ const AssetRequestsHub = ({ initialTab }) => {
         adminId: currentEmpId,
       });
 
-      showToast(`Asset allocated successfully for request ${request.requestNumber || request.id}!`);
-      setAllocateModal({ isOpen: false, request: null, selectedAssetId: '', condition: 'GOOD', accessories: '', returnDate: '', deliveryDetails: '' });
+      const assignedAsset = availableAssets.find(a => String(a.id) === String(targetAssetId));
+      const assetTag = assignedAsset?.assetTag || assignedAsset?.assetId || 'Asset';
+      const candidateName = request.employeeName || request.employeeId || 'Candidate';
+
+      showToast(`Success: ${assetTag} successfully assigned to ${candidateName}!`);
+      setAllocateModal({
+        isOpen: false,
+        request: null,
+        selectedAssetId: '',
+        condition: 'GOOD',
+        accessories: '',
+        returnDate: '',
+        deliveryDetails: '',
+      });
       fetchRequests();
       fetchInventory();
     } catch (err) {
-      const msg = err.response?.data?.error || err.message || 'Allocation failed';
+      const msg = err.response?.data?.error || err.message || 'Asset assignment failed';
       showToast(msg);
     }
   };
@@ -506,7 +577,7 @@ const AssetRequestsHub = ({ initialTab }) => {
               ? 'Track the status of every asset you have requested.' 
               : (activeTab === 'team' 
                   ? 'Review and approve asset requests from your team. Rejections need a reason.' 
-                  : 'IT and Admin fulfillment registry, inventory reservation, and asset allocation.')}
+                  : 'Manager-approved candidate requests ready for IT assignment. Select an in-stock asset and assign to candidate.')}
           </p>
         </div>
         {activeTab === 'my' && (
@@ -566,6 +637,53 @@ const AssetRequestsHub = ({ initialTab }) => {
             <option value="Other">Other</option>
           </select>
         </div>
+      ) : activeTab === 'all' ? (
+        <div className="arh-filter-bar">
+          <input
+            type="text"
+            className="arh-filter-search"
+            style={{ minWidth: '280px', flex: '0 0 auto' }}
+            placeholder="Search candidate name, ID or category"
+            value={searchTerm}
+            onChange={(e) => setSearchTerm(e.target.value)}
+          />
+          <select
+            className="arh-filter-select"
+            value={statusFilter}
+            onChange={(e) => setStatusFilter(e.target.value)}
+          >
+            <option value="PENDING_IT_ADMIN_REVIEW">Approved by Manager (Ready to Assign)</option>
+            <option value="ALL">All Requests (All Statuses)</option>
+            <option value="PENDING_MANAGER_APPROVAL">Awaiting Manager Approval</option>
+            <option value="ALLOCATED">Assigned / Allocated</option>
+            <option value="REJECTED">Rejected by Manager</option>
+          </select>
+          <select
+            className="arh-filter-select"
+            value={categoryFilter}
+            onChange={(e) => setCategoryFilter(e.target.value)}
+          >
+            <option value="ALL">Category: All</option>
+            <option value="Laptop">Laptop</option>
+            <option value="Monitor">Monitor</option>
+            <option value="Mobile phone">Mobile phone</option>
+            <option value="Desktop">Desktop</option>
+            <option value="Tablet">Tablet</option>
+            <option value="Headset / Accessories">Headset / Accessories</option>
+            <option value="Software / License">Software / License</option>
+            <option value="Other">Other</option>
+          </select>
+          <select
+            className="arh-filter-select"
+            value={dateRangeFilter}
+            onChange={(e) => setDateRangeFilter(e.target.value)}
+          >
+            <option value="90">Last 90 days</option>
+            <option value="30">Last 30 days</option>
+            <option value="365">This year</option>
+            <option value="ALL">All time</option>
+          </select>
+        </div>
       ) : (
         <div className="arh-filter-bar">
           <input
@@ -582,8 +700,7 @@ const AssetRequestsHub = ({ initialTab }) => {
           >
             <option value="ALL">Status: All</option>
             <option value="PENDING_MANAGER_APPROVAL">Pending manager</option>
-            <option value="PENDING_IT_ADMIN_REVIEW">Pending IT review</option>
-            <option value="ASSET_RESERVED">Asset reserved</option>
+            <option value="PENDING_IT_ADMIN_REVIEW">Approved by manager</option>
             <option value="ALLOCATED">Allocated</option>
             <option value="CLOSED">Fulfilled</option>
             <option value="REJECTED">Rejected</option>
@@ -713,18 +830,125 @@ const AssetRequestsHub = ({ initialTab }) => {
                   })}
                 </tbody>
               </table>
+            ) : activeTab === 'all' ? (
+              <table className="arh-table">
+                <thead>
+                  <tr>
+                    <th style={{ width: '22%' }}>CANDIDATE</th>
+                    <th style={{ width: '24%' }}>REQUEST</th>
+                    <th style={{ width: '18%' }}>APPROVAL</th>
+                    <th style={{ width: '10%' }}>PRIORITY</th>
+                    <th style={{ width: '12%' }}>REQUIRED BY</th>
+                    <th style={{ width: '14%', textAlign: 'right' }}>ACTION</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {filteredRequests.map(r => {
+                    const isManagerApproved = r.status === 'PENDING_IT_ADMIN_REVIEW' || r.status === 'APPROVED';
+                    const isPendingManager = r.status === 'PENDING_MANAGER_APPROVAL' || r.status === 'SUBMITTED' || r.status === 'PENDING';
+                    const isAllocated = r.status === 'ALLOCATED' || r.status === 'CLOSED';
+                    const isRejected = r.status === 'REJECTED';
+                    const reqNum = r.requestNumber || `REQ-${String(r.id).padStart(4, '0')}`;
+
+                    return (
+                      <tr key={r.id}>
+                        {/* CANDIDATE */}
+                        <td>
+                          <div className="arh-cell-bold">{r.employeeName || 'Candidate'}</div>
+                          <div className="arh-cell-sub">
+                            {r.employeeId || 'EMP'} &bull; {r.department || 'General'}
+                          </div>
+                        </td>
+
+                        {/* REQUEST */}
+                        <td>
+                          <div className="arh-cell-bold">{formatCategory(r.category)}</div>
+                          <div className="arh-cell-sub">
+                            {reqNum} &bull; {formatRequestType(r.requestType)}
+                          </div>
+                        </td>
+
+                        {/* APPROVAL */}
+                        <td>
+                          {isManagerApproved ? (
+                            <span className="arh-approval-stamp">
+                              ✓ Approved by Manager
+                            </span>
+                          ) : isPendingManager ? (
+                            <span className="arh-badge-awaiting-manager">
+                              ⏳ Awaiting Manager
+                            </span>
+                          ) : isRejected ? (
+                            <span className="arh-status-pill arh-pill-rose">
+                              Rejected
+                            </span>
+                          ) : (
+                            <span className="arh-approval-stamp">
+                              ✓ Approved
+                            </span>
+                          )}
+                        </td>
+
+                        {/* PRIORITY */}
+                        <td className="arh-cell-priority-clean">
+                          {r.priority ? (r.priority.charAt(0).toUpperCase() + r.priority.slice(1).toLowerCase()) : 'Normal'}
+                        </td>
+
+                        {/* REQUIRED BY */}
+                        <td className="arh-cell-date">
+                          {formatRequiredBy(r)}
+                        </td>
+
+                        {/* ACTION */}
+                        <td style={{ textAlign: 'right' }}>
+                          <div style={{ display: 'inline-flex', gap: '8px', alignItems: 'center', justifyContent: 'flex-end' }}>
+                            {isManagerApproved ? (
+                              <button
+                                type="button"
+                                className="arh-btn-assign-asset"
+                                onClick={() => handleOpenAssignModal(r)}
+                              >
+                                Assign Asset
+                              </button>
+                            ) : isPendingManager ? (
+                              <span style={{ fontSize: '11.5px', color: '#94A3B8', fontWeight: 500, fontStyle: 'italic' }}>
+                                Awaiting Approval
+                              </span>
+                            ) : isAllocated ? (
+                              <span className="arh-badge-allocated">
+                                ✓ Assigned
+                              </span>
+                            ) : (
+                              <span style={{ fontSize: '11.5px', color: '#64748B', fontWeight: 500 }}>
+                                Declined
+                              </span>
+                            )}
+
+                            <button
+                              type="button"
+                              className="arh-view-btn"
+                              onClick={() => setTimelineRequestId(r.id)}
+                            >
+                              View
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
             ) : (
               <table className="arh-table">
                 <thead>
                   <tr>
-                    <th style={{ width: '28%' }}>REQUEST</th>
-                    {activeTab !== 'my' && <th style={{ width: '16%' }}>REQUESTER</th>}
+                    <th style={{ width: '32%' }}>REQUEST</th>
                     <th style={{ width: '10%' }}>PRIORITY</th>
-                    <th style={{ width: '14%' }}>REQUIRED BY</th>
+                    <th style={{ width: '16%' }}>REQUIRED BY</th>
                     <th style={{ width: '16%' }}>STATUS</th>
-                    <th style={{ width: '12%' }}>PENDING WITH</th>
-                    <th style={{ width: '10%' }}>UPDATED</th>
-                    <th style={{ width: '10%', textAlign: 'right' }}></th>
+                    <th style={{ width: '14%' }}>PENDING WITH</th>
+                    <th style={{ width: '12%' }}>UPDATED</th>
+                    <th style={{ width: '8%', textAlign: 'right' }}></th>
                   </tr>
                 </thead>
                 <tbody>
@@ -743,18 +967,6 @@ const AssetRequestsHub = ({ initialTab }) => {
                             </span>
                           </div>
                         </td>
-
-                        {/* REQUESTER (All tab) */}
-                        {activeTab !== 'my' && (
-                          <td>
-                            <div style={{ fontWeight: 600, color: '#0F172A', fontSize: '13.5px' }}>
-                              {r.employeeName || 'Employee'}
-                            </div>
-                            <div style={{ fontSize: '12px', color: '#64748B' }}>
-                              {r.department || 'General'}
-                            </div>
-                          </td>
-                        )}
 
                         {/* PRIORITY */}
                         <td className="arh-cell-priority">
@@ -785,47 +997,13 @@ const AssetRequestsHub = ({ initialTab }) => {
 
                         {/* ACTIONS */}
                         <td style={{ textAlign: 'right' }}>
-                          <div style={{ display: 'inline-flex', gap: '6px', alignItems: 'center' }}>
-                            {activeTab === 'all' && (
-                              <>
-                                {(r.status === 'PENDING_IT_ADMIN_REVIEW' || r.status === 'APPROVED') && (
-                                  <button
-                                    type="button"
-                                    className="arh-action-btn-approve"
-                                    onClick={() => setItReviewModal({ isOpen: true, request: r, decision: 'APPROVED', notes: '' })}
-                                  >
-                                    Review
-                                  </button>
-                                )}
-                                {(r.status === 'APPROVED' || r.status === 'AWAITING_PROCUREMENT') && (
-                                  <button
-                                    type="button"
-                                    className="arh-action-btn-reserve"
-                                    onClick={() => setReserveModal({ isOpen: true, request: r, selectedAssetId: '', targetDate: '', notes: '' })}
-                                  >
-                                    Reserve
-                                  </button>
-                                )}
-                                {r.status === 'ASSET_RESERVED' && (
-                                  <button
-                                    type="button"
-                                    className="arh-action-btn-allocate"
-                                    onClick={() => setAllocateModal({ isOpen: true, request: r, selectedAssetId: r.reservedAssetId || '', condition: 'GOOD', accessories: 'Charger', returnDate: '', deliveryDetails: 'Handover' })}
-                                  >
-                                    Allocate
-                                  </button>
-                                )}
-                              </>
-                            )}
-
-                            <button
-                              type="button"
-                              className="arh-view-btn"
-                              onClick={() => setTimelineRequestId(r.id)}
-                            >
-                              View
-                            </button>
-                          </div>
+                          <button
+                            type="button"
+                            className="arh-view-btn"
+                            onClick={() => setTimelineRequestId(r.id)}
+                          >
+                            View
+                          </button>
                         </td>
                       </tr>
                     );
@@ -1003,50 +1181,138 @@ const AssetRequestsHub = ({ initialTab }) => {
         </div>
       )}
 
-      {/* IT Complete Allocation Modal */}
+      {/* IT Candidate Asset Assignment Modal */}
       {allocateModal.isOpen && (
         <div className="arh-modal-backdrop" onClick={() => setAllocateModal({ ...allocateModal, isOpen: false })}>
-          <div className="arh-modal-box" onClick={e => e.stopPropagation()}>
+          <div className="arh-modal-box" style={{ width: '560px' }} onClick={e => e.stopPropagation()}>
             <div className="arh-modal-header">
-              <h4 className="arh-modal-title">
-                Complete Allocation: #{allocateModal.request?.requestNumber || allocateModal.request?.id}
-              </h4>
+              <div>
+                <h4 className="arh-modal-title">
+                  Assign Asset to Candidate
+                </h4>
+                <div style={{ fontSize: '11.5px', color: '#64748B', marginTop: '2px' }}>
+                  Request #{allocateModal.request?.requestNumber || allocateModal.request?.id} &bull; {allocateModal.request?.employeeName || 'Candidate'}
+                </div>
+              </div>
               <button className="ard-close-btn" onClick={() => setAllocateModal({ ...allocateModal, isOpen: false })}>
                 &times;
               </button>
             </div>
             <div className="arh-modal-body">
-              <div>
-                <label style={{ fontSize: '12.5px', fontWeight: 600, color: '#334155', display: 'block', marginBottom: '6px' }}>
-                  Allocated Asset:
-                </label>
-                <select
-                  className="ard-select"
-                  value={allocateModal.selectedAssetId || allocateModal.request?.reservedAssetId || ''}
-                  onChange={(e) => setAllocateModal({ ...allocateModal, selectedAssetId: e.target.value })}
-                >
-                  <option value="">-- Select asset --</option>
-                  {availableAssets.map(a => (
-                    <option key={a.id} value={a.id}>
-                      {a.assetTag || a.assetId} - {a.assetName || a.categoryName || 'Equipment'}
-                    </option>
-                  ))}
-                </select>
+              {/* Candidate & Request Overview Card */}
+              <div className="arh-candidate-summary-box">
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                  <div>
+                    <span className="arh-meta-label">CANDIDATE: </span>
+                    <span style={{ fontWeight: 700, color: '#0F172A', fontSize: '13px' }}>
+                      {allocateModal.request?.employeeName || 'Candidate'}
+                    </span>
+                    <span style={{ fontSize: '12px', color: '#64748B', marginLeft: '6px' }}>
+                      ({allocateModal.request?.employeeId}) &bull; {allocateModal.request?.department || 'General'}
+                    </span>
+                  </div>
+                  <span className="arh-approval-stamp">
+                    ✓ Approved by Manager
+                  </span>
+                </div>
+                <div className="arh-candidate-meta-grid">
+                  <div>
+                    <div className="arh-meta-label">Requested Equipment</div>
+                    <div className="arh-meta-value">
+                      {formatCategory(allocateModal.request?.category)} &bull; {formatRequestType(allocateModal.request?.requestType)}
+                    </div>
+                  </div>
+                  <div>
+                    <div className="arh-meta-label">Required By Date</div>
+                    <div className="arh-meta-value">
+                      {formatRequiredBy(allocateModal.request)}
+                    </div>
+                  </div>
+                </div>
               </div>
 
+              {/* Select Asset From Inventory */}
+              <div>
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '6px' }}>
+                  <label style={{ fontSize: '12.5px', fontWeight: 600, color: '#334155', margin: 0 }}>
+                    Select In-Stock Asset from Inventory *:
+                  </label>
+                  <span className="arh-stock-badge">
+                    {availableAssets.length} available in stock
+                  </span>
+                </div>
+                {availableAssets.length > 0 ? (
+                  <select
+                    className="ard-select"
+                    value={allocateModal.selectedAssetId || ''}
+                    onChange={(e) => setAllocateModal({ ...allocateModal, selectedAssetId: e.target.value })}
+                  >
+                    <option value="">-- Choose in-stock equipment from inventory --</option>
+                    {availableAssets.map(a => {
+                      const model = a.notes || a.assetName || a.subCategory?.name || a.category?.name || 'Equipment';
+                      const tag = a.assetTag || a.assetId || `AST-${a.id}`;
+                      const sn = a.serialNumber ? ` (SN: ${a.serialNumber})` : '';
+                      const cond = a.conditionAtStock ? ` • ${a.conditionAtStock}` : '';
+                      return (
+                        <option key={a.id} value={a.id}>
+                          {tag} - {model}{sn}{cond}
+                        </option>
+                      );
+                    })}
+                  </select>
+                ) : (
+                  <div style={{ padding: '10px 12px', background: '#FEF2F2', border: '1px solid #FECACA', borderRadius: '6px', color: '#991B1B', fontSize: '12px' }}>
+                    No in-stock assets available in inventory. Please add stock under All Assets or route to procurement.
+                  </div>
+                )}
+              </div>
+
+              {/* Issue Condition & Return Date */}
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
+                <div>
+                  <label style={{ fontSize: '12.5px', fontWeight: 600, color: '#334155', display: 'block', marginBottom: '6px' }}>
+                    Condition at Issue:
+                  </label>
+                  <select
+                    className="ard-select"
+                    value={allocateModal.condition}
+                    onChange={(e) => setAllocateModal({ ...allocateModal, condition: e.target.value })}
+                  >
+                    <option value="GOOD">Good Working Condition</option>
+                    <option value="BRAND_NEW">Brand New in Box</option>
+                    <option value="LIKE_NEW">Like New / Mint</option>
+                    <option value="FAIR">Fair / Minor Cosmetic Wear</option>
+                  </select>
+                </div>
+                <div>
+                  <label style={{ fontSize: '12.5px', fontWeight: 600, color: '#334155', display: 'block', marginBottom: '6px' }}>
+                    Expected Return Date (Optional):
+                  </label>
+                  <input
+                    type="date"
+                    className="ard-input"
+                    value={allocateModal.returnDate}
+                    min={new Date().toISOString().split('T')[0]}
+                    onChange={(e) => setAllocateModal({ ...allocateModal, returnDate: e.target.value })}
+                  />
+                </div>
+              </div>
+
+              {/* Accessories Issued */}
               <div>
                 <label style={{ fontSize: '12.5px', fontWeight: 600, color: '#334155', display: 'block', marginBottom: '6px' }}>
-                  Accessories Issued:
+                  Accessories Issued with Asset:
                 </label>
                 <input
                   type="text"
                   className="ard-input"
-                  placeholder="e.g. 65W USB-C Charger, Sleeve, Mouse"
+                  placeholder="e.g. 65W USB-C Charger, Power Cable, Laptop Sleeve, USB-C Multiport Hub"
                   value={allocateModal.accessories}
                   onChange={(e) => setAllocateModal({ ...allocateModal, accessories: e.target.value })}
                 />
               </div>
 
+              {/* Collection / Delivery Notes */}
               <div>
                 <label style={{ fontSize: '12.5px', fontWeight: 600, color: '#334155', display: 'block', marginBottom: '6px' }}>
                   Collection / Delivery Notes:
@@ -1069,9 +1335,9 @@ const AssetRequestsHub = ({ initialTab }) => {
               <button
                 className="ard-btn ard-btn-submit"
                 onClick={handleAllocateSubmit}
-                disabled={!allocateModal.selectedAssetId && !allocateModal.request?.reservedAssetId}
+                disabled={!allocateModal.selectedAssetId}
               >
-                Record Handover & Allocate
+                Confirm & Assign Asset to Candidate
               </button>
             </div>
           </div>

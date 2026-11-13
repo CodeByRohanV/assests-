@@ -82,13 +82,8 @@ public class AssetRequestService {
         String previousStatus = request.getId() != null ? 
                 requestRepository.findById(request.getId()).map(AssetRequest::getStatus).orElse("NEW") : "NEW";
 
-        // Configurable Approval Routing (Image 2 & 4):
-        // Accessories / Software can bypass manager review directly to IT
-        boolean isLowCostAccessory = "Accessories".equalsIgnoreCase(request.getCategory()) || 
-                                     "Software/License".equalsIgnoreCase(request.getCategory()) ||
-                                     "Peripherals".equalsIgnoreCase(request.getCategory());
-
-        String initialStatus = isLowCostAccessory ? "PENDING_IT_ADMIN_REVIEW" : "PENDING_MANAGER_APPROVAL";
+        // Every employee asset request requires manager approval first
+        String initialStatus = "PENDING_MANAGER_APPROVAL";
         request.setStatus(initialStatus);
 
         if (tenantId != null && !tenantId.isBlank()) {
@@ -97,15 +92,13 @@ public class AssetRequestService {
 
         AssetRequest saved = requestRepository.save(request);
 
-        String auditMsg = isLowCostAccessory ? 
-            "Submitted request (Fast-track route: Accessories routed directly to IT/Admin review)" : 
-            "Submitted request for manager approval";
+        String auditMsg = "Submitted request for manager approval";
 
         recordAudit(saved.getId(), previousStatus, initialStatus, "SUBMIT", employeeId, saved.getEmployeeName(), 
             Boolean.TRUE.equals(saved.getIsOnBehalfOf()) ? "HR_PROXY" : "EMPLOYEE", auditMsg);
 
-        // Notify manager if standard approval
-        if (!isLowCostAccessory && saved.getReportingManagerId() != null) {
+        // Notify manager of new pending request
+        if (saved.getReportingManagerId() != null) {
             notificationService.sendWorkflowNotification(
                 saved.getReportingManagerId(),
                 "New asset request " + saved.getRequestNumber() + " submitted for " + saved.getEmployeeName()
@@ -234,6 +227,14 @@ public class AssetRequestService {
         AssetRequest req = requestRepository.findById(requestId)
                 .orElseThrow(() -> new IllegalArgumentException("Request not found with ID: " + requestId));
 
+        // Workflow Integrity: Manager must approve before IT can reserve
+        if ("PENDING_MANAGER_APPROVAL".equalsIgnoreCase(req.getStatus()) || "SUBMITTED".equalsIgnoreCase(req.getStatus())) {
+            throw new IllegalStateException("Cannot reserve asset: Request #" + req.getRequestNumber() + " is awaiting manager approval. The manager must approve it first.");
+        }
+        if ("REJECTED".equalsIgnoreCase(req.getStatus())) {
+            throw new IllegalStateException("Cannot reserve asset: Request #" + req.getRequestNumber() + " was rejected by manager.");
+        }
+
         AssetMaster asset = assetMasterRepository.findById(assetId)
                 .orElseThrow(() -> new IllegalArgumentException("Asset not found with ID: " + assetId));
 
@@ -302,16 +303,34 @@ public class AssetRequestService {
         AssetRequest req = requestRepository.findById(requestId)
                 .orElseThrow(() -> new IllegalArgumentException("Request not found with ID: " + requestId));
 
+        // Enforce strict workflow integrity: Manager must have approved before IT can allocate
+        if ("PENDING_MANAGER_APPROVAL".equalsIgnoreCase(req.getStatus()) || "SUBMITTED".equalsIgnoreCase(req.getStatus())) {
+            throw new IllegalStateException("Cannot assign asset: Request #" + req.getRequestNumber() + " is awaiting manager approval. The manager must approve it first.");
+        }
+        if ("REJECTED".equalsIgnoreCase(req.getStatus())) {
+            throw new IllegalStateException("Cannot assign asset: Request #" + req.getRequestNumber() + " was rejected by manager.");
+        }
+
         Long targetAssetId = assetId != null ? assetId : req.getReservedAssetId();
         if (targetAssetId == null) {
-            throw new IllegalArgumentException("No asset specified or reserved for this allocation");
+            throw new IllegalArgumentException("Please select an available in-stock asset to assign to this candidate.");
         }
 
         AssetMaster asset = assetMasterRepository.findById(targetAssetId)
                 .orElseThrow(() -> new IllegalArgumentException("Asset not found with ID: " + targetAssetId));
 
         Employee employee = employeeRepository.findByEmployeeId(req.getEmployeeId())
-                .orElseThrow(() -> new IllegalArgumentException("Employee not found with ID: " + req.getEmployeeId()));
+                .orElseGet(() -> {
+                    // Fallback to create minimal active employee profile if missing
+                    Employee newEmp = new Employee();
+                    newEmp.setEmployeeId(req.getEmployeeId());
+                    newEmp.setFirstName(req.getEmployeeName() != null ? req.getEmployeeName() : "Employee");
+                    newEmp.setLastName("");
+                    newEmp.setDepartment(req.getDepartment() != null ? req.getDepartment() : "General");
+                    newEmp.setActive(true);
+                    newEmp.setTenantId(req.getTenantId() != null ? req.getTenantId() : "rohan-local-dev");
+                    return employeeRepository.save(newEmp);
+                });
 
         // Create AssetAllocation entry
         AssetAllocation allocation = new AssetAllocation();
