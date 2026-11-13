@@ -123,7 +123,7 @@ const AssetRequestsHub = () => {
   // KPI Calculations
   const kpis = useMemo(() => {
     const total = requests.length;
-    const pendingMgr = requests.filter(r => r.status === 'PENDING_MANAGER_APPROVAL' || r.status === 'SUBMITTED').length;
+    const pendingMgr = requests.filter(r => r.status === 'PENDING_MANAGER_APPROVAL' || r.status === 'SUBMITTED' || r.status === 'PENDING').length;
     const pendingIT = requests.filter(r => r.status === 'PENDING_IT_ADMIN_REVIEW' || r.status === 'APPROVED').length;
     const reserved = requests.filter(r => r.status === 'ASSET_RESERVED').length;
     const allocated = requests.filter(r => r.status === 'ALLOCATED' || r.status === 'CLOSED').length;
@@ -142,7 +142,8 @@ const AssetRequestsHub = () => {
 
       const matchesStatus = 
         statusFilter === 'ALL' || 
-        r.status === statusFilter;
+        r.status === statusFilter ||
+        (statusFilter === 'PENDING_MANAGER_APPROVAL' && (r.status === 'PENDING' || r.status === 'SUBMITTED'));
 
       return matchesSearch && matchesStatus;
     });
@@ -302,6 +303,7 @@ const AssetRequestsHub = () => {
           icon: 'bi-pencil-square',
           tone: 'slate'
         };
+      case 'PENDING':
       case 'SUBMITTED':
       case 'PENDING_MANAGER_APPROVAL':
         return {
@@ -423,7 +425,7 @@ const AssetRequestsHub = () => {
     let isRejected = r.status === 'REJECTED';
     let isCancelled = r.status === 'CANCELLED';
 
-    if (r.status === 'SUBMITTED' || r.status === 'PENDING_MANAGER_APPROVAL') {
+    if (r.status === 'SUBMITTED' || r.status === 'PENDING_MANAGER_APPROVAL' || r.status === 'PENDING') {
       currentStep = isLowCost ? 2 : 2;
     } else if (r.status === 'PENDING_IT_ADMIN_REVIEW') {
       currentStep = isLowCost ? 2 : 3;
@@ -463,6 +465,7 @@ const AssetRequestsHub = () => {
 
   const getStatusBadgeClass = (status) => {
     switch (status) {
+      case 'PENDING':
       case 'PENDING_MANAGER_APPROVAL':
       case 'SUBMITTED':
         return 'amber';
@@ -619,7 +622,7 @@ const AssetRequestsHub = () => {
               </thead>
               <tbody>
                 {filteredRequests.map(r => {
-                  const isPendingMgr = r.status === 'PENDING_MANAGER_APPROVAL' || r.status === 'SUBMITTED';
+                  const isPendingMgr = r.status === 'PENDING_MANAGER_APPROVAL' || r.status === 'SUBMITTED' || r.status === 'PENDING';
                   const isPendingIT = r.status === 'PENDING_IT_ADMIN_REVIEW' || r.status === 'APPROVED';
                   const isReserved = r.status === 'ASSET_RESERVED';
                   const isAllocated = r.status === 'ALLOCATED';
