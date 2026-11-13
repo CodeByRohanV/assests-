@@ -688,17 +688,17 @@ const AssetRequestsHub = ({ initialTab }) => {
                               <>
                                 <button
                                   type="button"
-                                  className="arh-btn-reject-outline"
-                                  onClick={() => setReviewModal({ isOpen: true, request: r, action: 'REJECT', comments: '', rejectionReason: '' })}
-                                >
-                                  Reject
-                                </button>
-                                <button
-                                  type="button"
                                   className="arh-btn-approve-teal"
                                   onClick={() => setReviewModal({ isOpen: true, request: r, action: 'APPROVE', comments: '', rejectionReason: '' })}
                                 >
                                   Approve
+                                </button>
+                                <button
+                                  type="button"
+                                  className="arh-btn-reject-outline"
+                                  onClick={() => setReviewModal({ isOpen: true, request: r, action: 'REJECT', comments: '', rejectionReason: '' })}
+                                >
+                                  Reject
                                 </button>
                               </>
                             ) : (
