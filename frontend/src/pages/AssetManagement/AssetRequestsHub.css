@@ -1,7 +1,7 @@
-/* AssetRequestsHub.css - Pixel-Accurate Implementation of COO My Requests Screenshot */
+/* AssetRequestsHub.css - Compact, Shrunk & Pixel-Aligned Implementation */
 
 .arh-container {
-  padding: 28px 40px;
+  padding: 16px 24px;
   height: 100%;
   overflow-y: auto;
   display: flex;
@@ -11,54 +11,55 @@
   box-sizing: border-box;
 }
 
-/* Breadcrumb */
+/* Breadcrumb - Clean & Compact */
 .arh-breadcrumb {
-  font-size: 12.5px;
+  font-size: 11.5px;
   font-weight: 500;
   color: #64748B;
-  margin-bottom: 8px;
+  margin-bottom: 4px;
   letter-spacing: -0.1px;
 }
 
-/* Header Row */
+/* Header Row - Perfectly Aligned Vertically */
 .arh-header-row {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   justify-content: space-between;
-  margin-bottom: 24px;
+  margin-bottom: 12px;
   gap: 16px;
 }
 
 .arh-page-title {
   margin: 0;
-  font-size: 28px;
-  font-weight: 800;
+  font-size: 20px;
+  font-weight: 700;
   color: #0F172A;
-  letter-spacing: -0.5px;
-  line-height: 1.15;
+  letter-spacing: -0.3px;
+  line-height: 1.2;
 }
 
 .arh-page-subtitle {
-  margin: 4px 0 0;
-  font-size: 14px;
+  margin: 2px 0 0;
+  font-size: 12.5px;
   color: #64748B;
-  line-height: 1.4;
+  line-height: 1.35;
 }
 
-/* + New request Button matching COO Screenshot */
+/* + New request Button - Compact & Perfectly Aligned */
 .arh-new-request-btn {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
   background: #0B7F72;
   color: #FFFFFF;
   border: none;
-  border-radius: 8px;
-  padding: 10px 18px;
-  font-size: 14px;
+  border-radius: 6px;
+  padding: 6px 14px;
+  height: 34px;
+  font-size: 13px;
   font-weight: 600;
   cursor: pointer;
-  box-shadow: 0 1px 3px rgba(11, 127, 114, 0.2);
+  box-shadow: 0 1px 2px rgba(11, 127, 114, 0.2);
   transition: all 0.15s ease;
   white-space: nowrap;
   flex-shrink: 0;
@@ -67,7 +68,7 @@
 .arh-new-request-btn:hover {
   background: #086358;
   transform: translateY(-1px);
-  box-shadow: 0 4px 12px rgba(11, 127, 114, 0.3);
+  box-shadow: 0 3px 8px rgba(11, 127, 114, 0.25);
 }
 
 .arh-new-request-btn:active {
@@ -75,27 +76,28 @@
 }
 
 .arh-plus-sign {
-  font-size: 16px;
+  font-size: 15px;
   font-weight: 700;
   line-height: 1;
 }
 
-/* Filter Bar matching COO Screenshot */
+/* Filter Bar - Compact Height (32px) */
 .arh-filter-bar {
   display: flex;
   align-items: center;
-  gap: 12px;
-  margin-bottom: 20px;
+  gap: 8px;
+  margin-bottom: 12px;
   flex-wrap: wrap;
 }
 
 .arh-filter-search {
-  flex: 0 0 320px;
-  max-width: 380px;
-  padding: 9px 14px;
+  flex: 0 0 260px;
+  max-width: 300px;
+  height: 32px;
+  padding: 4px 10px;
   border: 1px solid #CBD5E1;
-  border-radius: 8px;
-  font-size: 13.5px;
+  border-radius: 6px;
+  font-size: 12.5px;
   color: #0F172A;
   background: #FFFFFF;
   outline: none;
@@ -110,14 +112,15 @@
 
 .arh-filter-search:focus {
   border-color: #0B7F72;
-  box-shadow: 0 0 0 3px rgba(11, 127, 114, 0.1);
+  box-shadow: 0 0 0 2px rgba(11, 127, 114, 0.12);
 }
 
 .arh-filter-select {
-  padding: 9px 34px 9px 14px;
+  height: 32px;
+  padding: 4px 26px 4px 10px;
   border: 1px solid #CBD5E1;
-  border-radius: 8px;
-  font-size: 13.5px;
+  border-radius: 6px;
+  font-size: 12.5px;
   color: #0F172A;
   background-color: #FFFFFF;
   outline: none;
@@ -126,23 +129,23 @@
   appearance: none;
   background-image: url("data:image/svg+xml;charset=UTF-8,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2364748B' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3e%3cpolyline points='6 9 12 15 18 9'%3e%3c/polyline%3e%3c/svg%3e");
   background-repeat: no-repeat;
-  background-position: right 12px center;
-  background-size: 14px;
+  background-position: right 8px center;
+  background-size: 12px;
   transition: border-color 0.15s ease;
   box-sizing: border-box;
 }
 
 .arh-filter-select:focus {
   border-color: #0B7F72;
-  box-shadow: 0 0 0 3px rgba(11, 127, 114, 0.1);
+  box-shadow: 0 0 0 2px rgba(11, 127, 114, 0.12);
 }
 
-/* Table Card */
+/* Table Card - Clean & Fits 10 Requests in Single View */
 .arh-table-card {
   background: #FFFFFF;
   border: 1px solid #E2E8F0;
-  border-radius: 12px;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.02);
+  border-radius: 8px;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.02);
   overflow: hidden;
   display: flex;
   flex-direction: column;
@@ -155,22 +158,23 @@
 }
 
 .arh-table th {
-  padding: 14px 20px;
+  padding: 8px 14px;
   font-size: 11px;
   font-weight: 700;
   color: #64748B;
-  letter-spacing: 0.6px;
+  letter-spacing: 0.5px;
   border-bottom: 1px solid #E2E8F0;
   background: #FAFAFA;
   text-transform: uppercase;
 }
 
 .arh-table td {
-  padding: 16px 20px;
+  padding: 7px 14px;
   border-bottom: 1px solid #F1F5F9;
   vertical-align: middle;
-  font-size: 13.5px;
+  font-size: 12.5px;
   color: #334155;
+  line-height: 1.3;
 }
 
 .arh-table tr:last-child td {
@@ -181,53 +185,47 @@
   background: #F8FAFC;
 }
 
-/* Request Cell */
+/* Request Item Cell */
 .arh-req-cell {
   display: flex;
   flex-direction: column;
-  gap: 3px;
+  gap: 1px;
 }
 
 .arh-req-category {
-  font-size: 14px;
-  font-weight: 700;
+  font-size: 13px;
+  font-weight: 600;
   color: #0F172A;
-  line-height: 1.25;
+  line-height: 1.2;
 }
 
 .arh-req-sub {
-  font-size: 12.5px;
+  font-size: 11.5px;
   color: #64748B;
-  line-height: 1.25;
+  line-height: 1.2;
 }
 
 /* Priority & Muted text */
 .arh-cell-priority {
-  font-size: 13.5px;
+  font-size: 12.5px;
   color: #334155;
   font-weight: 500;
 }
 
 .arh-cell-muted {
-  font-size: 13.5px;
+  font-size: 12.5px;
   color: #334155;
 }
 
-/* Status Cell with Pill & Progress Bar matching COO Screenshot */
-.arh-status-cell {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 6px;
-}
-
+/* Status Pill - Clean, Minimalist (No Green Line) */
 .arh-status-pill {
   display: inline-block;
-  padding: 3px 10px;
+  padding: 2px 8px;
   border-radius: 9999px;
-  font-size: 11.5px;
+  font-size: 11px;
   font-weight: 600;
   line-height: 1.35;
+  white-space: nowrap;
 }
 
 .arh-pill-amber {
@@ -260,34 +258,19 @@
   color: #475569;
 }
 
-/* Horizontal Progress Bar Underneath Status */
-.arh-progress-track {
-  width: 72px;
-  height: 3px;
-  background: #E2E8F0;
-  border-radius: 9999px;
-  overflow: hidden;
-}
-
-.arh-progress-fill {
-  height: 100%;
-  background: #0B7F72;
-  border-radius: 9999px;
-  transition: width 0.25s ease;
-}
-
-/* View Button */
+/* View Button - Compact */
 .arh-view-btn {
-  padding: 6px 18px;
-  border-radius: 8px;
+  padding: 3px 12px;
+  border-radius: 6px;
   border: 1px solid #CBD5E1;
   background: #FFFFFF;
   color: #0F172A;
-  font-size: 13px;
+  font-size: 12px;
   font-weight: 600;
   cursor: pointer;
   transition: all 0.15s ease;
   font-family: inherit;
+  line-height: 1.4;
 }
 
 .arh-view-btn:hover {
@@ -297,12 +280,12 @@
 
 /* Action Buttons (Approve / Reject / Reserve / Allocate) */
 .arh-action-btn-approve {
-  padding: 5px 12px;
-  border-radius: 6px;
+  padding: 3px 10px;
+  border-radius: 5px;
   border: 1px solid #A7F3D0;
   background: #ECFDF5;
   color: #047857;
-  font-size: 12px;
+  font-size: 11.5px;
   font-weight: 600;
   cursor: pointer;
   transition: all 0.15s ease;
@@ -314,12 +297,12 @@
 }
 
 .arh-action-btn-reject {
-  padding: 5px 12px;
-  border-radius: 6px;
+  padding: 3px 10px;
+  border-radius: 5px;
   border: 1px solid #FECDD3;
   background: #FFF1F2;
   color: #BE123C;
-  font-size: 12px;
+  font-size: 11.5px;
   font-weight: 600;
   cursor: pointer;
   transition: all 0.15s ease;
@@ -331,12 +314,12 @@
 }
 
 .arh-action-btn-reserve {
-  padding: 5px 12px;
-  border-radius: 6px;
+  padding: 3px 10px;
+  border-radius: 5px;
   border: 1px solid #DDD6FE;
   background: #F5F3FF;
   color: #6D28D9;
-  font-size: 12px;
+  font-size: 11.5px;
   font-weight: 600;
   cursor: pointer;
   transition: all 0.15s ease;
@@ -348,12 +331,12 @@
 }
 
 .arh-action-btn-allocate {
-  padding: 5px 12px;
-  border-radius: 6px;
+  padding: 3px 10px;
+  border-radius: 5px;
   border: none;
   background: #0B7F72;
   color: #FFFFFF;
-  font-size: 12px;
+  font-size: 11.5px;
   font-weight: 600;
   cursor: pointer;
   transition: all 0.15s ease;
@@ -363,14 +346,14 @@
   background: #086358;
 }
 
-/* Table Footer matching COO Screenshot */
+/* Table Footer - Compact */
 .arh-table-footer {
-  padding: 14px 20px;
+  padding: 7px 14px;
   border-top: 1px solid #F1F5F9;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  font-size: 12.5px;
+  font-size: 11.5px;
   color: #64748B;
   background: #FFFFFF;
 }
@@ -378,12 +361,12 @@
 /* Loading & Empty States */
 .arh-loading-state,
 .arh-empty-state {
-  padding: 48px 24px;
+  padding: 32px 16px;
   text-align: center;
   color: #64748B;
 }
 
-/* Modal Backdrops & Boxes for Review / Reserve / Allocate */
+/* Modals */
 .arh-modal-backdrop {
   position: fixed;
   top: 0;
@@ -401,8 +384,8 @@
 
 .arh-modal-box {
   background: #FFFFFF;
-  border-radius: 12px;
-  width: 520px;
+  border-radius: 10px;
+  width: 480px;
   max-width: 95vw;
   box-shadow: 0 12px 32px rgba(15, 23, 42, 0.15);
   overflow: hidden;
@@ -411,7 +394,7 @@
 }
 
 .arh-modal-header {
-  padding: 16px 20px;
+  padding: 12px 18px;
   border-bottom: 1px solid #E2E8F0;
   display: flex;
   align-items: center;
@@ -420,34 +403,34 @@
 
 .arh-modal-title {
   margin: 0;
-  font-size: 16px;
+  font-size: 15px;
   font-weight: 700;
   color: #0F172A;
 }
 
 .arh-modal-body {
-  padding: 20px;
+  padding: 16px 18px;
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: 12px;
 }
 
 .arh-modal-footer {
-  padding: 14px 20px;
+  padding: 10px 18px;
   border-top: 1px solid #E2E8F0;
   display: flex;
   align-items: center;
   justify-content: flex-end;
-  gap: 10px;
+  gap: 8px;
   background: #F8FAFC;
 }
 
 .arh-decision-card {
-  padding: 10px;
+  padding: 8px;
   border: 1px solid #CBD5E1;
-  border-radius: 8px;
+  border-radius: 6px;
   background: #FFFFFF;
-  font-size: 13px;
+  font-size: 12px;
   font-weight: 600;
   color: #334155;
   cursor: pointer;

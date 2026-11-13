@@ -573,19 +573,11 @@ const AssetRequestsHub = ({ initialTab }) => {
                         {formatRequiredBy(r)}
                       </td>
 
-                      {/* STATUS + PROGRESS BAR */}
+                      {/* STATUS (Clean Pill - No green line under status) */}
                       <td>
-                        <div className="arh-status-cell">
-                          <span className={`arh-status-pill ${statusInfo.pillClass}`}>
-                            {statusInfo.label}
-                          </span>
-                          <div className="arh-progress-track">
-                            <div
-                              className="arh-progress-fill"
-                              style={{ width: `${statusInfo.progressPct}%` }}
-                            />
-                          </div>
-                        </div>
+                        <span className={`arh-status-pill ${statusInfo.pillClass}`}>
+                          {statusInfo.label}
+                        </span>
                       </td>
 
                       {/* PENDING WITH */}
