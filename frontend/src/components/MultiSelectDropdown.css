@@ -336,23 +336,14 @@
     max-height: 190px;
     overflow-y: auto;
     overflow-x: hidden;
+    scrollbar-width: none;
+    -ms-overflow-style: none;
 }
 
 .multi-select-options-list::-webkit-scrollbar {
-    width: 5px;
-}
-
-.multi-select-options-list::-webkit-scrollbar-track {
-    background: #f8fafc;
-}
-
-.multi-select-options-list::-webkit-scrollbar-thumb {
-    background: #cbd5e1;
-    border-radius: 4px;
-}
-
-.multi-select-options-list::-webkit-scrollbar-thumb:hover {
-    background: #00b3a4;
+    display: none;
+    width: 0;
+    height: 0;
 }
 
 .multi-select-empty {
