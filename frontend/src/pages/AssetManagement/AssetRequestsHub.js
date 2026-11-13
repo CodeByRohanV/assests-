@@ -100,11 +100,20 @@ const AssetRequestsHub = ({ initialTab }) => {
 
   // Filters matching COO Screenshot
   const [searchTerm, setSearchTerm] = useState('');
-  const [statusFilter, setStatusFilter] = useState('ALL');
+  const [statusFilter, setStatusFilter] = useState(activeTab === 'team' ? 'PENDING_MANAGER_APPROVAL' : 'ALL');
   const [categoryFilter, setCategoryFilter] = useState('ALL');
   const [dateRangeFilter, setDateRangeFilter] = useState('90');
+  const [teamMemberFilter, setTeamMemberFilter] = useState('ALL');
 
   useEffect(() => {
+    if (activeTab === 'team') {
+      setStatusFilter('PENDING_MANAGER_APPROVAL');
+    } else {
+      setStatusFilter('ALL');
+    }
+    setSearchTerm('');
+    setCategoryFilter('ALL');
+    setTeamMemberFilter('ALL');
     fetchRequests();
     fetchInventory();
   }, [activeTab]);
@@ -210,6 +219,35 @@ const AssetRequestsHub = ({ initialTab }) => {
     }
   };
 
+  const formatSubmittedDate = (req) => {
+    const dVal = req.requestedDate || req.createdAt;
+    if (!dVal) return 'Submitted today';
+    const d = new Date(dVal);
+    if (isNaN(d.getTime())) return 'Submitted today';
+
+    const now = new Date();
+    if (d.toDateString() === now.toDateString()) {
+      return 'Submitted today';
+    }
+    const yesterday = new Date();
+    yesterday.setDate(yesterday.getDate() - 1);
+    if (d.toDateString() === yesterday.toDateString()) {
+      return 'Submitted yesterday';
+    }
+
+    const monthNames = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    return `Submitted ${d.getDate()} ${monthNames[d.getMonth()]}`;
+  };
+
+  // Distinct team members for Team Requests filter dropdown
+  const teamMembers = useMemo(() => {
+    const set = new Set();
+    requests.forEach(r => {
+      if (r.employeeName) set.add(r.employeeName.trim());
+    });
+    return Array.from(set).sort();
+  }, [requests]);
+
   const getStatusInfo = (status) => {
     switch (status) {
       case 'PENDING':
@@ -291,20 +329,36 @@ const AssetRequestsHub = ({ initialTab }) => {
         !searchTerm ||
         reqNum.toLowerCase().includes(searchLower) ||
         (r.employeeName && r.employeeName.toLowerCase().includes(searchLower)) ||
+        (r.department && r.department.toLowerCase().includes(searchLower)) ||
         (r.category && r.category.toLowerCase().includes(searchLower)) ||
         (r.reason && r.reason.toLowerCase().includes(searchLower));
 
       let matchesStatus = true;
-      if (statusFilter !== 'ALL') {
+      if (activeTab === 'team') {
         if (statusFilter === 'PENDING_MANAGER_APPROVAL') {
           matchesStatus = r.status === 'PENDING_MANAGER_APPROVAL' || r.status === 'SUBMITTED' || r.status === 'PENDING';
-        } else if (statusFilter === 'PENDING_IT_ADMIN_REVIEW') {
-          matchesStatus = r.status === 'PENDING_IT_ADMIN_REVIEW' || r.status === 'APPROVED';
-        } else if (statusFilter === 'CLOSED') {
-          matchesStatus = r.status === 'CLOSED' || r.status === 'ALLOCATED';
-        } else {
-          matchesStatus = r.status === statusFilter;
+        } else if (statusFilter === 'APPROVED') {
+          matchesStatus = r.status === 'APPROVED' || r.status === 'PENDING_IT_ADMIN_REVIEW' || r.status === 'ASSET_RESERVED' || r.status === 'ALLOCATED' || r.status === 'CLOSED';
+        } else if (statusFilter === 'REJECTED') {
+          matchesStatus = r.status === 'REJECTED';
         }
+      } else {
+        if (statusFilter !== 'ALL') {
+          if (statusFilter === 'PENDING_MANAGER_APPROVAL') {
+            matchesStatus = r.status === 'PENDING_MANAGER_APPROVAL' || r.status === 'SUBMITTED' || r.status === 'PENDING';
+          } else if (statusFilter === 'PENDING_IT_ADMIN_REVIEW') {
+            matchesStatus = r.status === 'PENDING_IT_ADMIN_REVIEW' || r.status === 'APPROVED';
+          } else if (statusFilter === 'CLOSED') {
+            matchesStatus = r.status === 'CLOSED' || r.status === 'ALLOCATED';
+          } else {
+            matchesStatus = r.status === statusFilter;
+          }
+        }
+      }
+
+      let matchesMember = true;
+      if (activeTab === 'team' && teamMemberFilter !== 'ALL') {
+        matchesMember = (r.employeeName || '').toLowerCase() === teamMemberFilter.toLowerCase();
       }
 
       let matchesCategory = true;
@@ -321,9 +375,9 @@ const AssetRequestsHub = ({ initialTab }) => {
         }
       }
 
-      return matchesSearch && matchesStatus && matchesCategory && matchesDate;
+      return matchesSearch && matchesStatus && matchesMember && matchesCategory && matchesDate;
     });
-  }, [requests, searchTerm, statusFilter, categoryFilter, dateRangeFilter]);
+  }, [requests, searchTerm, statusFilter, teamMemberFilter, categoryFilter, dateRangeFilter, activeTab]);
 
   // Handlers for workflow actions
   const handleManagerReviewSubmit = async () => {
@@ -451,66 +505,116 @@ const AssetRequestsHub = ({ initialTab }) => {
             {activeTab === 'my' 
               ? 'Track the status of every asset you have requested.' 
               : (activeTab === 'team' 
-                  ? 'Review and approve asset requisitions from your direct and extended team.' 
+                  ? 'Review and approve asset requests from your team. Rejections need a reason.' 
                   : 'IT and Admin fulfillment registry, inventory reservation, and asset allocation.')}
           </p>
         </div>
-        <button
-          className="arh-new-request-btn"
-          onClick={() => { setActiveDraft(null); setDrawerOpen(true); }}
-        >
-          <span className="arh-plus-sign">+</span> New request
-        </button>
+        {activeTab === 'my' && (
+          <button
+            className="arh-new-request-btn"
+            onClick={() => { setActiveDraft(null); setDrawerOpen(true); }}
+          >
+            <span className="arh-plus-sign">+</span> New request
+          </button>
+        )}
       </div>
 
       {/* Filter Bar matching COO Screenshot */}
-      <div className="arh-filter-bar">
-        <input
-          type="text"
-          className="arh-filter-search"
-          placeholder="Search by request ID or category"
-          value={searchTerm}
-          onChange={(e) => setSearchTerm(e.target.value)}
-        />
-        <select
-          className="arh-filter-select"
-          value={statusFilter}
-          onChange={(e) => setStatusFilter(e.target.value)}
-        >
-          <option value="ALL">Status: All</option>
-          <option value="PENDING_MANAGER_APPROVAL">Pending manager</option>
-          <option value="PENDING_IT_ADMIN_REVIEW">Pending IT review</option>
-          <option value="ASSET_RESERVED">Asset reserved</option>
-          <option value="ALLOCATED">Allocated</option>
-          <option value="CLOSED">Fulfilled</option>
-          <option value="REJECTED">Rejected</option>
-        </select>
-        <select
-          className="arh-filter-select"
-          value={categoryFilter}
-          onChange={(e) => setCategoryFilter(e.target.value)}
-        >
-          <option value="ALL">Category: All</option>
-          <option value="Laptop">Laptop</option>
-          <option value="Monitor">Monitor</option>
-          <option value="Mobile phone">Mobile phone</option>
-          <option value="Desktop">Desktop</option>
-          <option value="Tablet">Tablet</option>
-          <option value="Headset / Accessories">Headset / Accessories</option>
-          <option value="Software / License">Software / License</option>
-          <option value="Other">Other</option>
-        </select>
-        <select
-          className="arh-filter-select"
-          value={dateRangeFilter}
-          onChange={(e) => setDateRangeFilter(e.target.value)}
-        >
-          <option value="90">Last 90 days</option>
-          <option value="30">Last 30 days</option>
-          <option value="365">This year</option>
-          <option value="ALL">All time</option>
-        </select>
-      </div>
+      {activeTab === 'team' ? (
+        <div className="arh-filter-bar">
+          <input
+            type="text"
+            className="arh-filter-search"
+            style={{ minWidth: '280px', flex: '0 0 auto' }}
+            placeholder="Search by name, request ID or category"
+            value={searchTerm}
+            onChange={(e) => setSearchTerm(e.target.value)}
+          />
+          <select
+            className="arh-filter-select"
+            value={statusFilter}
+            onChange={(e) => setStatusFilter(e.target.value)}
+          >
+            <option value="PENDING_MANAGER_APPROVAL">Pending my approval</option>
+            <option value="ALL">All statuses</option>
+            <option value="APPROVED">Approved by me</option>
+            <option value="REJECTED">Rejected by me</option>
+          </select>
+          <select
+            className="arh-filter-select"
+            value={teamMemberFilter}
+            onChange={(e) => setTeamMemberFilter(e.target.value)}
+          >
+            <option value="ALL">Team member: All</option>
+            {teamMembers.map((name) => (
+              <option key={name} value={name}>{name}</option>
+            ))}
+          </select>
+          <select
+            className="arh-filter-select"
+            value={categoryFilter}
+            onChange={(e) => setCategoryFilter(e.target.value)}
+          >
+            <option value="ALL">Category: All</option>
+            <option value="Laptop">Laptop</option>
+            <option value="Monitor">Monitor</option>
+            <option value="Mobile phone">Mobile phone</option>
+            <option value="Desktop">Desktop</option>
+            <option value="Tablet">Tablet</option>
+            <option value="Headset / Accessories">Headset / Accessories</option>
+            <option value="Software / License">Software / License</option>
+            <option value="Other">Other</option>
+          </select>
+        </div>
+      ) : (
+        <div className="arh-filter-bar">
+          <input
+            type="text"
+            className="arh-filter-search"
+            placeholder="Search by request ID or category"
+            value={searchTerm}
+            onChange={(e) => setSearchTerm(e.target.value)}
+          />
+          <select
+            className="arh-filter-select"
+            value={statusFilter}
+            onChange={(e) => setStatusFilter(e.target.value)}
+          >
+            <option value="ALL">Status: All</option>
+            <option value="PENDING_MANAGER_APPROVAL">Pending manager</option>
+            <option value="PENDING_IT_ADMIN_REVIEW">Pending IT review</option>
+            <option value="ASSET_RESERVED">Asset reserved</option>
+            <option value="ALLOCATED">Allocated</option>
+            <option value="CLOSED">Fulfilled</option>
+            <option value="REJECTED">Rejected</option>
+          </select>
+          <select
+            className="arh-filter-select"
+            value={categoryFilter}
+            onChange={(e) => setCategoryFilter(e.target.value)}
+          >
+            <option value="ALL">Category: All</option>
+            <option value="Laptop">Laptop</option>
+            <option value="Monitor">Monitor</option>
+            <option value="Mobile phone">Mobile phone</option>
+            <option value="Desktop">Desktop</option>
+            <option value="Tablet">Tablet</option>
+            <option value="Headset / Accessories">Headset / Accessories</option>
+            <option value="Software / License">Software / License</option>
+            <option value="Other">Other</option>
+          </select>
+          <select
+            className="arh-filter-select"
+            value={dateRangeFilter}
+            onChange={(e) => setDateRangeFilter(e.target.value)}
+          >
+            <option value="90">Last 90 days</option>
+            <option value="30">Last 30 days</option>
+            <option value="365">This year</option>
+            <option value="ALL">All time</option>
+          </select>
+        </div>
+      )}
 
       {/* Table Card matching COO Screenshot */}
       <div className="arh-table-card">
@@ -521,143 +625,214 @@ const AssetRequestsHub = ({ initialTab }) => {
           </div>
         ) : filteredRequests.length > 0 ? (
           <>
-            <table className="arh-table">
-              <thead>
-                <tr>
-                  <th style={{ width: '28%' }}>REQUEST</th>
-                  {activeTab !== 'my' && <th style={{ width: '16%' }}>REQUESTER</th>}
-                  <th style={{ width: '10%' }}>PRIORITY</th>
-                  <th style={{ width: '14%' }}>REQUIRED BY</th>
-                  <th style={{ width: '16%' }}>STATUS</th>
-                  <th style={{ width: '12%' }}>PENDING WITH</th>
-                  <th style={{ width: '10%' }}>UPDATED</th>
-                  <th style={{ width: '10%', textAlign: 'right' }}></th>
-                </tr>
-              </thead>
-              <tbody>
-                {filteredRequests.map(r => {
-                  const statusInfo = getStatusInfo(r.status);
-                  const reqNum = r.requestNumber || `REQ-${String(r.id).padStart(4, '0')}`;
+            {activeTab === 'team' ? (
+              <table className="arh-table">
+                <thead>
+                  <tr>
+                    <th style={{ width: '20%' }}>REQUESTER</th>
+                    <th style={{ width: '25%' }}>REQUEST</th>
+                    <th style={{ width: '13%' }}>PRIORITY</th>
+                    <th style={{ width: '15%' }}>REQUIRED BY</th>
+                    <th style={{ width: '15%' }}>STATUS</th>
+                    <th style={{ width: '12%', textAlign: 'right' }}>ACTION</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {filteredRequests.map(r => {
+                    const reqNum = r.requestNumber || `REQ-${String(r.id).padStart(4, '0')}`;
+                    const isPending = r.status === 'PENDING_MANAGER_APPROVAL' || r.status === 'SUBMITTED' || r.status === 'PENDING';
+                    const isRejected = r.status === 'REJECTED';
 
-                  return (
-                    <tr key={r.id}>
-                      {/* REQUEST */}
-                      <td>
-                        <div className="arh-req-cell">
-                          <span className="arh-req-category">{formatCategory(r.category)}</span>
-                          <span className="arh-req-sub">
-                            {reqNum} &bull; {formatRequestType(r.requestType)}
-                          </span>
-                        </div>
-                      </td>
-
-                      {/* REQUESTER (Team / All tabs) */}
-                      {activeTab !== 'my' && (
+                    return (
+                      <tr key={r.id}>
+                        {/* REQUESTER */}
                         <td>
-                          <div style={{ fontWeight: 600, color: '#0F172A', fontSize: '13.5px' }}>
-                            {r.employeeName || 'Employee'}
-                          </div>
-                          <div style={{ fontSize: '12px', color: '#64748B' }}>
-                            {r.department || 'General'}
+                          <div className="arh-cell-bold">{r.employeeName || 'Team Member'}</div>
+                          <div className="arh-cell-sub">{r.department || 'General'}</div>
+                        </td>
+
+                        {/* REQUEST */}
+                        <td>
+                          <div className="arh-cell-bold">{formatCategory(r.category)}</div>
+                          <div className="arh-cell-sub">
+                            {reqNum} &bull; {formatRequestType(r.requestType)}
                           </div>
                         </td>
-                      )}
 
-                      {/* PRIORITY */}
-                      <td className="arh-cell-priority">
-                        {r.priority ? r.priority.charAt(0).toUpperCase() + r.priority.slice(1).toLowerCase() : 'Normal'}
-                      </td>
+                        {/* PRIORITY */}
+                        <td className="arh-cell-priority-clean">
+                          {r.priority ? (r.priority.charAt(0).toUpperCase() + r.priority.slice(1).toLowerCase()) : 'Normal'}
+                        </td>
 
-                      {/* REQUIRED BY */}
-                      <td className="arh-cell-muted">
-                        {formatRequiredBy(r)}
-                      </td>
+                        {/* REQUIRED BY */}
+                        <td className="arh-cell-date">
+                          {formatRequiredBy(r)}
+                        </td>
 
-                      {/* STATUS (Clean Pill - No green line under status) */}
-                      <td>
-                        <span className={`arh-status-pill ${statusInfo.pillClass}`}>
-                          {statusInfo.label}
-                        </span>
-                      </td>
+                        {/* STATUS */}
+                        <td>
+                          <div className="arh-status-cell-wrap">
+                            <span className={`arh-status-pill ${isPending ? 'arh-pill-awaiting-you' : (isRejected ? 'arh-pill-rose' : 'arh-pill-emerald')}`}>
+                              {isPending ? 'Awaiting you' : (isRejected ? 'Rejected' : 'Approved')}
+                            </span>
+                            <div className="arh-status-subtext">
+                              {formatSubmittedDate(r)}
+                            </div>
+                          </div>
+                        </td>
 
-                      {/* PENDING WITH */}
-                      <td className="arh-cell-muted">
-                        {statusInfo.pendingWith}
-                      </td>
-
-                      {/* UPDATED */}
-                      <td className="arh-cell-muted">
-                        {formatUpdated(r)}
-                      </td>
-
-                      {/* ACTIONS */}
-                      <td style={{ textAlign: 'right' }}>
-                        <div style={{ display: 'inline-flex', gap: '6px', alignItems: 'center' }}>
-                          {activeTab === 'team' && (r.status === 'PENDING_MANAGER_APPROVAL' || r.status === 'SUBMITTED' || r.status === 'PENDING') && (
-                            <>
-                              <button
-                                type="button"
-                                className="arh-action-btn-approve"
-                                onClick={() => setReviewModal({ isOpen: true, request: r, action: 'APPROVE', comments: '', rejectionReason: '' })}
-                              >
-                                Approve
-                              </button>
-                              <button
-                                type="button"
-                                className="arh-action-btn-reject"
-                                onClick={() => setReviewModal({ isOpen: true, request: r, action: 'REJECT', comments: '', rejectionReason: '' })}
-                              >
-                                Reject
-                              </button>
-                            </>
-                          )}
-
-                          {activeTab === 'all' && (
-                            <>
-                              {(r.status === 'PENDING_IT_ADMIN_REVIEW' || r.status === 'APPROVED') && (
+                        {/* ACTION */}
+                        <td style={{ textAlign: 'right' }}>
+                          <div className="arh-team-actions-row">
+                            {isPending ? (
+                              <>
                                 <button
                                   type="button"
-                                  className="arh-action-btn-approve"
-                                  onClick={() => setItReviewModal({ isOpen: true, request: r, decision: 'APPROVED', notes: '' })}
+                                  className="arh-btn-reject-outline"
+                                  onClick={() => setReviewModal({ isOpen: true, request: r, action: 'REJECT', comments: '', rejectionReason: '' })}
                                 >
-                                  Review
+                                  Reject
                                 </button>
-                              )}
-                              {(r.status === 'APPROVED' || r.status === 'AWAITING_PROCUREMENT') && (
                                 <button
                                   type="button"
-                                  className="arh-action-btn-reserve"
-                                  onClick={() => setReserveModal({ isOpen: true, request: r, selectedAssetId: '', targetDate: '', notes: '' })}
+                                  className="arh-btn-approve-teal"
+                                  onClick={() => setReviewModal({ isOpen: true, request: r, action: 'APPROVE', comments: '', rejectionReason: '' })}
                                 >
-                                  Reserve
+                                  Approve
                                 </button>
-                              )}
-                              {r.status === 'ASSET_RESERVED' && (
-                                <button
-                                  type="button"
-                                  className="arh-action-btn-allocate"
-                                  onClick={() => setAllocateModal({ isOpen: true, request: r, selectedAssetId: r.reservedAssetId || '', condition: 'GOOD', accessories: 'Charger', returnDate: '', deliveryDetails: 'Handover' })}
-                                >
-                                  Allocate
-                                </button>
-                              )}
-                            </>
-                          )}
+                              </>
+                            ) : (
+                              <span style={{ fontSize: '12px', color: '#64748B', fontWeight: 600 }}>
+                                {isRejected ? 'Declined' : 'Approved'}
+                              </span>
+                            )}
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            ) : (
+              <table className="arh-table">
+                <thead>
+                  <tr>
+                    <th style={{ width: '28%' }}>REQUEST</th>
+                    {activeTab !== 'my' && <th style={{ width: '16%' }}>REQUESTER</th>}
+                    <th style={{ width: '10%' }}>PRIORITY</th>
+                    <th style={{ width: '14%' }}>REQUIRED BY</th>
+                    <th style={{ width: '16%' }}>STATUS</th>
+                    <th style={{ width: '12%' }}>PENDING WITH</th>
+                    <th style={{ width: '10%' }}>UPDATED</th>
+                    <th style={{ width: '10%', textAlign: 'right' }}></th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {filteredRequests.map(r => {
+                    const statusInfo = getStatusInfo(r.status);
+                    const reqNum = r.requestNumber || `REQ-${String(r.id).padStart(4, '0')}`;
 
-                          <button
-                            type="button"
-                            className="arh-view-btn"
-                            onClick={() => setTimelineRequestId(r.id)}
-                          >
-                            View
-                          </button>
-                        </div>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
+                    return (
+                      <tr key={r.id}>
+                        {/* REQUEST */}
+                        <td>
+                          <div className="arh-req-cell">
+                            <span className="arh-req-category">{formatCategory(r.category)}</span>
+                            <span className="arh-req-sub">
+                              {reqNum} &bull; {formatRequestType(r.requestType)}
+                            </span>
+                          </div>
+                        </td>
+
+                        {/* REQUESTER (All tab) */}
+                        {activeTab !== 'my' && (
+                          <td>
+                            <div style={{ fontWeight: 600, color: '#0F172A', fontSize: '13.5px' }}>
+                              {r.employeeName || 'Employee'}
+                            </div>
+                            <div style={{ fontSize: '12px', color: '#64748B' }}>
+                              {r.department || 'General'}
+                            </div>
+                          </td>
+                        )}
+
+                        {/* PRIORITY */}
+                        <td className="arh-cell-priority">
+                          {r.priority ? r.priority.charAt(0).toUpperCase() + r.priority.slice(1).toLowerCase() : 'Normal'}
+                        </td>
+
+                        {/* REQUIRED BY */}
+                        <td className="arh-cell-muted">
+                          {formatRequiredBy(r)}
+                        </td>
+
+                        {/* STATUS (Clean Pill - No green line under status) */}
+                        <td>
+                          <span className={`arh-status-pill ${statusInfo.pillClass}`}>
+                            {statusInfo.label}
+                          </span>
+                        </td>
+
+                        {/* PENDING WITH */}
+                        <td className="arh-cell-muted">
+                          {statusInfo.pendingWith}
+                        </td>
+
+                        {/* UPDATED */}
+                        <td className="arh-cell-muted">
+                          {formatUpdated(r)}
+                        </td>
+
+                        {/* ACTIONS */}
+                        <td style={{ textAlign: 'right' }}>
+                          <div style={{ display: 'inline-flex', gap: '6px', alignItems: 'center' }}>
+                            {activeTab === 'all' && (
+                              <>
+                                {(r.status === 'PENDING_IT_ADMIN_REVIEW' || r.status === 'APPROVED') && (
+                                  <button
+                                    type="button"
+                                    className="arh-action-btn-approve"
+                                    onClick={() => setItReviewModal({ isOpen: true, request: r, decision: 'APPROVED', notes: '' })}
+                                  >
+                                    Review
+                                  </button>
+                                )}
+                                {(r.status === 'APPROVED' || r.status === 'AWAITING_PROCUREMENT') && (
+                                  <button
+                                    type="button"
+                                    className="arh-action-btn-reserve"
+                                    onClick={() => setReserveModal({ isOpen: true, request: r, selectedAssetId: '', targetDate: '', notes: '' })}
+                                  >
+                                    Reserve
+                                  </button>
+                                )}
+                                {r.status === 'ASSET_RESERVED' && (
+                                  <button
+                                    type="button"
+                                    className="arh-action-btn-allocate"
+                                    onClick={() => setAllocateModal({ isOpen: true, request: r, selectedAssetId: r.reservedAssetId || '', condition: 'GOOD', accessories: 'Charger', returnDate: '', deliveryDetails: 'Handover' })}
+                                  >
+                                    Allocate
+                                  </button>
+                                )}
+                              </>
+                            )}
+
+                            <button
+                              type="button"
+                              className="arh-view-btn"
+                              onClick={() => setTimelineRequestId(r.id)}
+                            >
+                              View
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            )}
 
             {/* Table Footer */}
             <div className="arh-table-footer">
