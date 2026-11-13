@@ -5,7 +5,7 @@ import {
   FiBox, 
   FiUsers, 
   FiUser,
-  FiInbox,
+  FiClipboard,
   FiTool, 
   FiShoppingBag, 
   FiBarChart2, 
@@ -21,7 +21,17 @@ const NAV_ITEMS = [
   { id: 'dashboard', path: '/dashboard', label: 'Home', icon: FiHome },
   { id: 'my-assets', path: '/my-assets', label: 'My Assets', icon: FiUser },
   { id: 'team-assets', path: '/team-assets', label: 'Team Assets', icon: FiUsers },
-  { id: 'requests', path: '/requests', label: 'Requests', icon: FiInbox },
+  { 
+    id: 'requests', 
+    path: '/requests', 
+    label: 'Requests', 
+    icon: FiClipboard,
+    subItems: [
+      { id: 'my-requests', path: '/requests?tab=my', label: 'My Requests', tabKey: 'my' },
+      { id: 'team-requests', path: '/requests?tab=team', label: 'Team Requests', tabKey: 'team' },
+      { id: 'all-requests', path: '/requests?tab=all', label: 'All Requests · Admin/IT', tabKey: 'all' },
+    ]
+  },
   { id: 'assets', path: '/assets', label: 'All Assets', icon: FiBox },
   { id: 'allocations', path: '/allocations', label: 'Allocations', icon: FiCheckSquare },
   { id: 'maintenance', path: '/maintenance', label: 'Maintenance', icon: FiTool },
@@ -47,6 +57,8 @@ const AssetLayout = ({ children }) => {
   }, []);
 
   const currentPath = location.pathname;
+  const searchParams = new URLSearchParams(location.search);
+  const currentTab = searchParams.get('tab');
   const activeItem = NAV_ITEMS.find(item => currentPath.startsWith(item.path)) || NAV_ITEMS[0];
 
   const workspaceUrl = process.env.REACT_APP_WORKSPACE_URL || 'http://localhost:3001';
@@ -73,6 +85,43 @@ const AssetLayout = ({ children }) => {
           {NAV_ITEMS.map((item) => {
             const isActive = activeItem.id === item.id;
             const IconComponent = item.icon;
+
+            if (item.subItems) {
+              return (
+                <div key={item.id} className="asset-nav-group">
+                  <button
+                    onClick={() => navigate(item.path)}
+                    className={`asset-nav-item ${isActive ? 'active' : ''}`}
+                    id={`nav-${item.id}`}
+                    title={item.label}
+                  >
+                    <IconComponent className="asset-nav-icon" style={{ marginRight: '8px', flexShrink: 0 }} />
+                    <span className="asset-nav-label" style={{ fontWeight: 600 }}>{item.label}</span>
+                  </button>
+                  <div className="asset-nav-sublist">
+                    {item.subItems.map((sub) => {
+                      const isSubActive =
+                        currentPath.startsWith('/requests') &&
+                        ((sub.tabKey === 'my' && (currentTab === 'my' || currentPath === '/requests/my')) ||
+                         (sub.tabKey === 'team' && (currentTab === 'team' || currentPath === '/requests/team')) ||
+                         (sub.tabKey === 'all' && (currentTab === 'all' || currentPath === '/requests/all' || (!currentTab && currentPath === '/requests'))));
+
+                      return (
+                        <button
+                          key={sub.id}
+                          onClick={() => navigate(sub.path)}
+                          className={`asset-nav-subitem ${isSubActive ? 'active' : ''}`}
+                          title={sub.label}
+                        >
+                          {sub.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              );
+            }
+
             return (
               <button
                 key={item.id}

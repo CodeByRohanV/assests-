@@ -1,11 +1,15 @@
 import React, { useState, useEffect, useMemo } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
 import api from '../../api';
 import { showToast } from '../../utils/toastHelper';
 import AssetRequestDrawer from './AssetRequestDrawer';
 import RequestTimelineModal from './RequestTimelineModal';
 import './AssetRequestsHub.css';
 
-const AssetRequestsHub = () => {
+const AssetRequestsHub = ({ initialTab }) => {
+  const location = useLocation();
+  const navigate = useNavigate();
+
   const currentEmpId = sessionStorage.getItem('employeeId') || localStorage.getItem('employeeId') || 'rohan_EMP001';
   const currentRole = (sessionStorage.getItem('role') || localStorage.getItem('role') || 'ADMIN').toUpperCase();
 
@@ -22,10 +26,31 @@ const AssetRequestsHub = () => {
     currentRole === 'ASSET_MANAGER'
   );
 
-  // Active sub-tab: 'my' | 'team' | 'all'
-  const [activeTab, setActiveTab] = useState(() => {
+  const resolveTab = () => {
+    const params = new URLSearchParams(location.search);
+    const tabParam = params.get('tab');
+    if (tabParam) return tabParam;
+    if (initialTab) return initialTab;
+    if (location.pathname === '/requests/my') return 'my';
+    if (location.pathname === '/requests/team') return 'team';
+    if (location.pathname === '/requests/all') return 'all';
     return isITAdmin ? 'all' : (isManagerOrAdmin ? 'team' : 'my');
-  });
+  };
+
+  // Active sub-tab: 'my' | 'team' | 'all'
+  const [activeTab, setActiveTab] = useState(resolveTab);
+
+  useEffect(() => {
+    const resolved = resolveTab();
+    if (resolved && resolved !== activeTab) {
+      setActiveTab(resolved);
+    }
+  }, [location.search, location.pathname, initialTab]);
+
+  const handleTabChange = (newTab) => {
+    setActiveTab(newTab);
+    navigate(`/requests?tab=${newTab}`, { replace: true });
+  };
 
   const [requests, setRequests] = useState([]);
   const [availableAssets, setAvailableAssets] = useState([]);
@@ -546,7 +571,7 @@ const AssetRequestsHub = () => {
       <div className="arh-tabs-container">
         <button
           className={`arh-sub-tab ${activeTab === 'my' ? 'active' : ''}`}
-          onClick={() => setActiveTab('my')}
+          onClick={() => handleTabChange('my')}
         >
           <i className="bi bi-person" /> My Requests
           {activeTab === 'my' && <span className="arh-tab-badge">{requests.length}</span>}
@@ -555,7 +580,7 @@ const AssetRequestsHub = () => {
         {isManagerOrAdmin && (
           <button
             className={`arh-sub-tab ${activeTab === 'team' ? 'active' : ''}`}
-            onClick={() => setActiveTab('team')}
+            onClick={() => handleTabChange('team')}
           >
             <i className="bi bi-people" /> Team Requests
             <span className="arh-tab-badge">{kpis.pendingMgr}</span>
@@ -565,9 +590,9 @@ const AssetRequestsHub = () => {
         {isITAdmin && (
           <button
             className={`arh-sub-tab ${activeTab === 'all' ? 'active' : ''}`}
-            onClick={() => setActiveTab('all')}
+            onClick={() => handleTabChange('all')}
           >
-            <i className="bi bi-buildings" /> All Requests (IT / Admin Queue)
+            <i className="bi bi-shield-check" /> All Requests · Admin/IT
             {activeTab === 'all' && <span className="arh-tab-badge">{requests.length}</span>}
           </button>
         )}

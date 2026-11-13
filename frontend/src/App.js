@@ -93,6 +93,9 @@ function App() {
           <Route path="/my-assets" element={<MyAssetRequests />} />
           <Route path="/team-assets" element={<TeamAssetRequests />} />
           <Route path="/requests" element={<AssetRequestsHub />} />
+          <Route path="/requests/my" element={<AssetRequestsHub initialTab="my" />} />
+          <Route path="/requests/team" element={<AssetRequestsHub initialTab="team" />} />
+          <Route path="/requests/all" element={<AssetRequestsHub initialTab="all" />} />
           <Route path="/assets" element={<AssetMaster onAssetChange={handleAssetChange} />} />
           <Route path="/allocations" element={<AssetAllocation onAssetChange={handleAssetChange} />} />
           <Route path="/maintenance" element={<AssetMaintenanceTab onAssetChange={handleAssetChange} />} />
