@@ -8,6 +8,9 @@ import AssetMaintenanceTab from './pages/AssetManagement/AssetMaintenanceTab';
 import AssetProcurementTab from './pages/AssetManagement/AssetProcurementTab';
 import AssetReportsTab from './pages/AssetManagement/AssetReportsTab';
 import AssetSettingsTab from './pages/AssetManagement/AssetSettingsTab';
+import MyAssetRequests from './pages/AssetManagement/MyAssetRequests';
+import TeamAssetRequests from './pages/AssetManagement/TeamAssetRequests';
+import AssetRequestsHub from './pages/AssetManagement/AssetRequestsHub';
 import { handleSSOCallback, getSSOToken, redirectToLogin } from './auth/SSOHandler';
 import './App.css';
 import './pages/AssetManagement/AssetManagement.css';
@@ -87,6 +90,9 @@ function App() {
         <Routes>
           <Route path="/" element={<Navigate to="/dashboard" replace />} />
           <Route path="/dashboard" element={<AssetDashboardNew />} />
+          <Route path="/my-assets" element={<MyAssetRequests />} />
+          <Route path="/team-assets" element={<TeamAssetRequests />} />
+          <Route path="/requests" element={<AssetRequestsHub />} />
           <Route path="/assets" element={<AssetMaster onAssetChange={handleAssetChange} />} />
           <Route path="/allocations" element={<AssetAllocation onAssetChange={handleAssetChange} />} />
           <Route path="/maintenance" element={<AssetMaintenanceTab onAssetChange={handleAssetChange} />} />

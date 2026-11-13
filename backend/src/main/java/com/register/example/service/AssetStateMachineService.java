@@ -90,6 +90,10 @@ public class AssetStateMachineService {
             case DISPOSED:
                 statusStr = "DISPOSED";
                 break;
+            case ASSET_RESERVED:
+            case RESERVED:
+                statusStr = "RESERVED";
+                break;
             default:
                 statusStr = state.name();
         }
@@ -128,8 +132,14 @@ public class AssetStateMachineService {
     private void validateTransition(AssetLifecycleState current, AssetLifecycleState target) {
         // Enforce state machine rules
         switch (target) {
+            case ASSET_RESERVED:
+                if (current != AssetLifecycleState.IN_INVENTORY && current != AssetLifecycleState.IN_STOCK && current != AssetLifecycleState.INSTOCK && current != AssetLifecycleState.AVAILABLE && current != AssetLifecycleState.RETURNED) {
+                    throw new IllegalStateException("Cannot reserve asset from state: " + current);
+                }
+                break;
+
             case PENDING_ACCEPTANCE:
-                if (current != AssetLifecycleState.IN_INVENTORY && current != AssetLifecycleState.RETURNED && current != AssetLifecycleState.IN_TRANSFER && current != AssetLifecycleState.IN_STOCK && current != AssetLifecycleState.INSTOCK && current != AssetLifecycleState.AVAILABLE) {
+                if (current != AssetLifecycleState.IN_INVENTORY && current != AssetLifecycleState.RETURNED && current != AssetLifecycleState.IN_TRANSFER && current != AssetLifecycleState.IN_STOCK && current != AssetLifecycleState.INSTOCK && current != AssetLifecycleState.AVAILABLE && current != AssetLifecycleState.ASSET_RESERVED && current != AssetLifecycleState.RESERVED) {
                     throw new IllegalStateException("Cannot allocate asset from state: " + current);
                 }
                 break;

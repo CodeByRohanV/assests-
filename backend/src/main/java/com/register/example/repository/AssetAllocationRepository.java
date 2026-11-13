@@ -18,6 +18,7 @@ public interface AssetAllocationRepository extends JpaRepository<AssetAllocation
 
     List<AssetAllocation> findByAssetAndActiveTrue(AssetMaster asset);
     List<AssetAllocation> findByAssetOrderByCreatedAtDesc(AssetMaster asset);
+    Optional<AssetAllocation> findByAllocationId(String allocationId);
     Optional<AssetAllocation> findTopByAllocationIdStartingWithOrderByIdDesc(String prefix);
     AssetAllocation findTopByOrderByIdDesc();
 

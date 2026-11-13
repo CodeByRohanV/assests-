@@ -1,36 +1,40 @@
-import { showToast } from '../../utils/toastHelper';
 import React, { useState, useEffect } from 'react';
-import { createPortal } from 'react-dom';
-
+import { useNavigate } from 'react-router-dom';
 import api from "../../api";
-import "./AssetManagement.css";
+import { showToast } from '../../utils/toastHelper';
 import EmployeeAssetModal from './EmployeeAssetModal';
+import AssetRequestDrawer from './AssetRequestDrawer';
+import RequestTimelineModal from './RequestTimelineModal';
+import "./AssetManagement.css";
 
 const MyAssetRequests = () => {
+    const navigate = useNavigate();
     const [myAssets, setMyAssets] = useState([]);
-    const [loading, setLoading] = useState(false);
+    const [myRequests, setMyRequests] = useState([]);
     const [assetsLoading, setAssetsLoading] = useState(false);
-    const [categories, setCategories] = useState([]);
+    const [requestsLoading, setRequestsLoading] = useState(false);
     
-    // New modal states
+    // Modal & Drawer states
     const [showDetailsModal, setShowDetailsModal] = useState(false);
     const [activeAsset, setActiveAsset] = useState(null);
+    const [drawerOpen, setDrawerOpen] = useState(false);
+    const [timelineRequestId, setTimelineRequestId] = useState(null);
 
-    const token = sessionStorage.getItem("token");
-    const employeeId = sessionStorage.getItem("employeeId");
-    const employeeName = sessionStorage.getItem("employeeName");
+    const token = sessionStorage.getItem("token") || localStorage.getItem("token");
+    const employeeId = sessionStorage.getItem("employeeId") || localStorage.getItem("employeeId") || 'rohan_EMP001';
+    const employeeName = sessionStorage.getItem("employeeName") || localStorage.getItem("employeeName") || 'Rohan Admin';
 
     useEffect(() => {
         fetchMyAssets();
-        fetchCategories();
-    }, []);
+        fetchMyRequests();
+    }, [employeeId]);
 
     const fetchMyAssets = async () => {
-        if (!token || !employeeId) return;
+        if (!employeeId) return;
         setAssetsLoading(true);
         try {
             const res = await api.get(`/assets/employee/${employeeId}`);
-            setMyAssets(res.data);
+            setMyAssets(Array.isArray(res.data) ? res.data : []);
         } catch (error) {
             console.error("Error fetching my assets:", error);
             setMyAssets([]);
@@ -39,19 +43,23 @@ const MyAssetRequests = () => {
         }
     };
 
-    const fetchCategories = async () => {
+    const fetchMyRequests = async () => {
+        if (!employeeId) return;
+        setRequestsLoading(true);
         try {
-            const res = await api.get('/assets/categories');
-            setCategories(res.data);
+            const res = await api.get(`/assets/requests/my/${employeeId}`);
+            setMyRequests(Array.isArray(res.data) ? res.data : []);
         } catch (error) {
-            console.error("Error fetching categories:", error);
+            console.error("Error fetching my requests:", error);
+            setMyRequests([]);
+        } finally {
+            setRequestsLoading(false);
         }
     };
 
     const handleAcknowledge = async (assetId) => {
         try {
             await api.put(`/assets/allocations/${assetId}/acknowledge`);
-            // Refresh assets to reflect acknowledgment
             fetchMyAssets();
             showToast("Receipt acknowledged successfully.");
         } catch (error) {
@@ -79,8 +87,9 @@ const MyAssetRequests = () => {
         if (name.includes('laptop') || name.includes('macbook')) return 'bi-laptop';
         if (name.includes('monitor') || name.includes('display')) return 'bi-display';
         if (name.includes('phone') || name.includes('mobile')) return 'bi-phone';
+        if (name.includes('tablet') || name.includes('ipad')) return 'bi-tablet';
         if (name.includes('keyboard') || name.includes('mouse')) return 'bi-mouse';
-        return 'bi-pc-display'; // default
+        return 'bi-pc-display';
     };
 
     const getConditionBadge = (asset) => {
@@ -91,125 +100,252 @@ const MyAssetRequests = () => {
         return { class: 'good', text: 'Good condition' };
     };
 
-    const extractSpecs = (asset) => {
-        if (!asset || !asset.dynamicValues) return null;
-        const specs = [];
-        
-        const cpuKey = Object.keys(asset.dynamicValues).find(k => k.toLowerCase().includes('processor') || k.toLowerCase().includes('cpu'));
-        if (cpuKey && asset.dynamicValues[cpuKey]) specs.push(asset.dynamicValues[cpuKey]);
-        
-        const ramKey = Object.keys(asset.dynamicValues).find(k => k.toLowerCase().includes('ram') || k.toLowerCase().includes('memory'));
-        if (ramKey && asset.dynamicValues[ramKey]) specs.push(asset.dynamicValues[ramKey]);
-        
-        const storageKey = Object.keys(asset.dynamicValues).find(k => k.toLowerCase().includes('storage') || k.toLowerCase().includes('disk') || k.toLowerCase().includes('ssd'));
-        if (storageKey && asset.dynamicValues[storageKey]) specs.push(asset.dynamicValues[storageKey]);
-        
-        if (specs.length > 0) return specs.join(' • ');
-        return null;
-    };
-
-    const getWarrantyInfo = (asset) => {
-        let warrantyDate = asset?.warrantyTill;
-        if (!warrantyDate && asset?.dynamicValues) {
-            const wKey = Object.keys(asset.dynamicValues).find(k => k.toLowerCase().includes('warranty') || k.toLowerCase().includes('warranty end'));
-            if (wKey) warrantyDate = asset.dynamicValues[wKey];
+    const getStatusPill = (status) => {
+        switch (status) {
+            case 'PENDING_MANAGER_APPROVAL':
+            case 'SUBMITTED':
+                return { bg: '#FEF3C7', color: '#B45309', label: 'Pending Manager' };
+            case 'PENDING_IT_ADMIN_REVIEW':
+            case 'APPROVED':
+                return { bg: '#E0E7FF', color: '#3730A3', label: 'Pending IT Review' };
+            case 'ASSET_RESERVED':
+                return { bg: '#EDE9FE', color: '#5B21B6', label: 'Asset Reserved' };
+            case 'ALLOCATED':
+                return { bg: '#D1FAE5', color: '#065F46', label: 'Allocated' };
+            case 'CLOSED':
+                return { bg: '#ECFDF5', color: '#047857', label: 'Closed' };
+            case 'REJECTED':
+                return { bg: '#FEE2E2', color: '#B91C1C', label: 'Rejected' };
+            case 'CANCELLED':
+                return { bg: '#F1F5F9', color: '#64748B', label: 'Cancelled' };
+            default:
+                return { bg: '#F8FAFC', color: '#64748B', label: status };
         }
-        if (!warrantyDate) return null;
-        
-        let dateObj;
-        if (Array.isArray(warrantyDate) && warrantyDate.length >= 3) {
-            dateObj = new Date(warrantyDate[0], warrantyDate[1] - 1, warrantyDate[2]);
-        } else {
-            dateObj = new Date(warrantyDate);
-        }
-        
-        if (isNaN(dateObj)) return { text: `Warranty: ${warrantyDate}`, active: true };
-        
-        const now = new Date();
-        const formatDateObj = (d) => {
-            const dd = String(d.getDate()).padStart(2, '0');
-            const mm = String(d.getMonth() + 1).padStart(2, '0');
-            return `${dd}-${mm}-${d.getFullYear()}`;
-        };
-        const isActive = dateObj >= now;
-        return { 
-            text: isActive ? `Covered (Expires ${formatDateObj(dateObj)})` : `Out of Warranty (Expired ${formatDateObj(dateObj)})`, 
-            active: isActive 
-        };
     };
 
     return (
-        <>
+        <div style={{ padding: '24px 32px', height: '100%', overflowY: 'auto', background: '#F8FAFC' }}>
+            {/* Hero Header with prominent "Request an Asset" Button */}
+            <div style={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                flexWrap: 'wrap',
+                gap: '16px',
+                marginBottom: '24px',
+                paddingBottom: '16px',
+                borderBottom: '1px solid #E2E8F0'
+            }}>
+                <div>
+                    <h2 style={{ margin: 0, fontSize: '22px', fontWeight: 800, color: '#0F172A', letterSpacing: '-0.4px' }}>
+                        My Assets
+                    </h2>
+                    <p style={{ margin: '4px 0 0', fontSize: '13.5px', color: '#64748B' }}>
+                        View IT assets assigned to you and submit new equipment requests
+                    </p>
+                </div>
+                
+                <button
+                    onClick={() => setDrawerOpen(true)}
+                    style={{
+                        padding: '10px 20px',
+                        borderRadius: '9px',
+                        background: 'linear-gradient(135deg, #0B7F72 0%, #086358 100%)',
+                        color: '#FFFFFF',
+                        fontSize: '13.5px',
+                        fontWeight: 700,
+                        border: 'none',
+                        cursor: 'pointer',
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: '8px',
+                        boxShadow: '0 4px 12px rgba(11, 127, 114, 0.25)',
+                        transition: 'all 0.15s ease'
+                    }}
+                >
+                    <i className="bi bi-plus-lg" /> Request an Asset
+                </button>
+            </div>
 
-            <div className="ealm-content-wrapper">
+            {/* Section 1: Assigned Assets Cards */}
+            <div style={{ marginBottom: '36px' }}>
+                <h4 style={{ fontSize: '15px', fontWeight: 700, color: '#0F172A', marginBottom: '14px', display: 'flex', alignItems: 'center', gap: '8px' }}>
+                    <i className="bi bi-laptop text-primary" /> Currently Assigned Equipment ({myAssets.length})
+                </h4>
 
-                {/* Currently Assigned Assets Section */}
-                        {/* Currently Assigned Assets Section */}
-                        {assetsLoading ? (
-                            <div style={{ textAlign: 'center', padding: '40px', color: '#64748b' }}>Loading assets...</div>
-                        ) : myAssets.length > 0 ? (
-                    <>
-                        <div className="ealm-asset-cards-grid">
-                            {myAssets.map(asset => {
-                                const conditionInfo = getConditionBadge(asset);
-                                return (
-                                    <div className="ealm-asset-card" key={asset.id}>
-                                        <div className="ealm-asset-card-header">
-                                            <div className="ealm-asset-card-info">
-                                                <div className="ealm-asset-icon-circle">
-                                                    <i className={`bi ${getIconForCategory(asset.categoryName)}`}></i>
-                                                </div>
-                                                <div>
-                                                    <div className="ealm-asset-title">
-                                                        {asset.assetName || 
-                                                         (asset.dynamicValues && (asset.dynamicValues['Asset Model Name'] || asset.dynamicValues['Model'] || asset.dynamicValues['Item Name'] || asset.dynamicValues['Asset Name'])) || 
-                                                         (asset.categoryName && asset.categoryName !== 'Uncategorized' ? asset.categoryName : 'Uncategorized Asset')}
-                                                    </div>
-                                                    <div className="ealm-asset-subtitle">Assigned {formatDate(asset.assignedDate)}</div>
-                                                </div>
+                {assetsLoading ? (
+                    <div style={{ textAlign: 'center', padding: '40px', color: '#64748B' }}>
+                        <div className="spinner-border text-primary spinner-border-sm me-2" role="status" />
+                        Loading assigned assets...
+                    </div>
+                ) : myAssets.length > 0 ? (
+                    <div className="ealm-asset-cards-grid">
+                        {myAssets.map(asset => {
+                            const conditionInfo = getConditionBadge(asset);
+                            return (
+                                <div className="ealm-asset-card" key={asset.id}>
+                                    <div className="ealm-asset-card-header">
+                                        <div className="ealm-asset-card-info">
+                                            <div className="ealm-asset-icon-circle">
+                                                <i className={`bi ${getIconForCategory(asset.categoryName)}`}></i>
                                             </div>
-                                            <div className={`ealm-asset-condition ${conditionInfo.class}`}>
-                                                {conditionInfo.text}
+                                            <div>
+                                                <div className="ealm-asset-title">
+                                                    {asset.assetName || 
+                                                     (asset.dynamicValues && (asset.dynamicValues['Asset Model Name'] || asset.dynamicValues['Model'] || asset.dynamicValues['Item Name'])) || 
+                                                     (asset.categoryName || 'Equipment')}
+                                                </div>
+                                                <div className="ealm-asset-subtitle">Tag: {asset.assetTag || asset.assetId} • Assigned {formatDate(asset.assignedDate)}</div>
                                             </div>
                                         </div>
-
-                                        <div className="ealm-asset-card-divider"></div>
-
-                                        <div className="ealm-asset-card-actions">
-                                            <button className="ealm-btn ealm-btn-outline" onClick={() => { setActiveAsset(asset); setShowDetailsModal(true); }} style={{ width: '100%' }}>
-                                                <i className="bi bi-info-circle"></i> View details
-                                            </button>
+                                        <div className={`ealm-asset-condition ${conditionInfo.class}`}>
+                                            {conditionInfo.text}
                                         </div>
                                     </div>
-                                );
-                            })}
-                        </div>
-                    </>
+
+                                    <div className="ealm-asset-card-divider"></div>
+
+                                    <div className="ealm-asset-card-actions" style={{ display: 'flex', gap: '8px' }}>
+                                        <button 
+                                            className="ealm-btn ealm-btn-outline" 
+                                            onClick={() => { setActiveAsset(asset); setShowDetailsModal(true); }} 
+                                            style={{ flex: 1 }}
+                                        >
+                                            <i className="bi bi-info-circle me-1"></i> View Details
+                                        </button>
+                                        {asset.acknowledgementStatus === 'PENDING' && (
+                                            <button 
+                                                className="ealm-btn ealm-btn-primary" 
+                                                onClick={() => handleAcknowledge(asset.id)}
+                                                style={{ flex: 1, background: '#0B7F72', color: '#FFFFFF', border: 'none' }}
+                                            >
+                                                <i className="bi bi-check2-circle me-1"></i> Confirm Receipt
+                                            </button>
+                                        )}
+                                    </div>
+                                </div>
+                            );
+                        })}
+                    </div>
                 ) : (
-                    <div className="ealm-empty-state" style={{ marginBottom: '48px' }}>
-                        <i className="bi bi-pc-display" />
-                        <h4>No Assets Assigned</h4>
-                        <p>You currently do not have any IT assets assigned to you.</p>
+                    <div className="ealm-empty-state" style={{ background: '#FFFFFF', border: '1px solid #E2E8F0', borderRadius: '12px', padding: '36px', textAlign: 'center' }}>
+                        <i className="bi bi-pc-display" style={{ fontSize: '36px', color: '#CBD5E1', display: 'block', marginBottom: '10px' }} />
+                        <h4 style={{ margin: '0 0 6px', fontWeight: 700, color: '#0F172A' }}>No Assets Currently Assigned</h4>
+                        <p style={{ margin: '0 0 16px', color: '#64748B', fontSize: '13.5px' }}>You do not have any physical hardware checked out to your profile.</p>
+                        <button
+                            onClick={() => setDrawerOpen(true)}
+                            style={{
+                                padding: '8px 16px',
+                                borderRadius: '8px',
+                                background: '#0B7F72',
+                                color: '#FFFFFF',
+                                border: 'none',
+                                fontWeight: 600,
+                                fontSize: '13px',
+                                cursor: 'pointer'
+                            }}
+                        >
+                            Submit Equipment Request
+                        </button>
                     </div>
                 )}
-
-
-
-
-
-
-
-                {/* Asset Details Modal */}
-                {showDetailsModal && activeAsset && (
-                    <EmployeeAssetModal
-                        asset={activeAsset}
-                        onClose={() => setShowDetailsModal(false)}
-                    />
-                )}
             </div>
-        </>
+
+            {/* Section 2: Recent Requisitions Snapshot */}
+            <div>
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '14px' }}>
+                    <h4 style={{ margin: 0, fontSize: '15px', fontWeight: 700, color: '#0F172A', display: 'flex', alignItems: 'center', gap: '8px' }}>
+                        <i className="bi bi-inbox text-primary" /> My Recent Asset Requests
+                    </h4>
+                    <button
+                        onClick={() => navigate('/requests')}
+                        style={{ background: 'none', border: 'none', color: '#0B7F72', fontWeight: 600, fontSize: '13px', cursor: 'pointer' }}
+                    >
+                        View all in Requests Hub <i className="bi bi-arrow-right" />
+                    </button>
+                </div>
+
+                <div style={{ background: '#FFFFFF', border: '1px solid #E2E8F0', borderRadius: '12px', overflow: 'hidden' }}>
+                    {requestsLoading ? (
+                        <div style={{ textAlign: 'center', padding: '30px', color: '#64748B' }}>Loading requests...</div>
+                    ) : myRequests.length > 0 ? (
+                        <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', fontSize: '13px' }}>
+                            <thead>
+                                <tr style={{ background: '#F8FAFC', borderBottom: '1px solid #E2E8F0' }}>
+                                    <th style={{ padding: '12px 16px', color: '#475569', fontWeight: 700 }}>Request #</th>
+                                    <th style={{ padding: '12px 16px', color: '#475569', fontWeight: 700 }}>Category</th>
+                                    <th style={{ padding: '12px 16px', color: '#475569', fontWeight: 700 }}>Type & Reason</th>
+                                    <th style={{ padding: '12px 16px', color: '#475569', fontWeight: 700 }}>Priority</th>
+                                    <th style={{ padding: '12px 16px', color: '#475569', fontWeight: 700 }}>Status</th>
+                                    <th style={{ padding: '12px 16px', textAlign: 'right', color: '#475569', fontWeight: 700 }}>Action</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {myRequests.slice(0, 5).map(r => {
+                                    const pill = getStatusPill(r.status);
+                                    return (
+                                        <tr key={r.id} style={{ borderBottom: '1px solid #F1F5F9' }}>
+                                            <td style={{ padding: '12px 16px', fontWeight: 700, color: '#0B7F72', cursor: 'pointer' }} onClick={() => setTimelineRequestId(r.id)}>
+                                                {r.requestNumber || `REQ-${r.id}`}
+                                            </td>
+                                            <td style={{ padding: '12px 16px', fontWeight: 600 }}>{r.category}</td>
+                                            <td style={{ padding: '12px 16px', color: '#475569' }}>
+                                                {r.requestType?.replace(/_/g, ' ')} • {r.reason?.replace(/_/g, ' ')}
+                                            </td>
+                                            <td style={{ padding: '12px 16px' }}>
+                                                <span style={{ fontSize: '11px', fontWeight: 700, padding: '2px 7px', borderRadius: '4px', background: r.priority === 'URGENT' ? '#FEE2E2' : '#F1F5F9', color: r.priority === 'URGENT' ? '#B91C1C' : '#475569' }}>
+                                                    {r.priority}
+                                                </span>
+                                            </td>
+                                            <td style={{ padding: '12px 16px' }}>
+                                                <span style={{ fontSize: '11.5px', fontWeight: 700, padding: '3px 10px', borderRadius: '20px', background: pill.bg, color: pill.color }}>
+                                                    {pill.label}
+                                                </span>
+                                            </td>
+                                            <td style={{ padding: '12px 16px', textAlign: 'right' }}>
+                                                <button
+                                                    onClick={() => setTimelineRequestId(r.id)}
+                                                    style={{ padding: '4px 10px', borderRadius: '6px', border: '1px solid #E2E8F0', background: '#FFFFFF', color: '#334155', fontSize: '12px', fontWeight: 600, cursor: 'pointer' }}
+                                                >
+                                                    <i className="bi bi-clock-history me-1" /> View Timeline
+                                                </button>
+                                            </td>
+                                        </tr>
+                                    );
+                                })}
+                            </tbody>
+                        </table>
+                    ) : (
+                        <div style={{ textAlign: 'center', padding: '30px', color: '#64748B', fontSize: '13px' }}>
+                            You have not submitted any asset requests yet.
+                        </div>
+                    )}
+                </div>
+            </div>
+
+            {/* Asset Details Modal */}
+            {showDetailsModal && activeAsset && (
+                <EmployeeAssetModal
+                    asset={activeAsset}
+                    onClose={() => setShowDetailsModal(false)}
+                />
+            )}
+
+            {/* Shared Asset Request Drawer */}
+            <AssetRequestDrawer
+                isOpen={drawerOpen}
+                onClose={() => setDrawerOpen(false)}
+                onSuccess={() => { fetchMyAssets(); fetchMyRequests(); }}
+            />
+
+            {/* Timeline Modal */}
+            <RequestTimelineModal
+                requestId={timelineRequestId}
+                isOpen={Boolean(timelineRequestId)}
+                onClose={() => setTimelineRequestId(null)}
+            />
+        </div>
     );
 };
 
 export default MyAssetRequests;
-

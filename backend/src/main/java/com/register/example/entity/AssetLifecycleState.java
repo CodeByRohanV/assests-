@@ -20,5 +20,7 @@ public enum AssetLifecycleState {
     IN_STOCK,
     INSTOCK,
     AVAILABLE,
-    ASSIGNED
+    ASSIGNED,
+    ASSET_RESERVED,
+    RESERVED
 }

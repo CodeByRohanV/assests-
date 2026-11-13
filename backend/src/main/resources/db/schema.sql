@@ -541,4 +541,68 @@ CREATE TABLE IF NOT EXISTS audit_logs (
     INDEX idx_audit_action (action_type)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+-- -----------------------------------------------------------------------------
+-- Table: asset_requests (Workflow requests by employees, approved by managers & fulfilled by IT)
+-- -----------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS asset_requests (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    request_number VARCHAR(50) NOT NULL UNIQUE,
+    employee_id VARCHAR(50) NOT NULL,
+    employee_name VARCHAR(150),
+    department VARCHAR(100),
+    designation VARCHAR(100),
+    work_location VARCHAR(100),
+    reporting_manager_id VARCHAR(50),
+    reporting_manager_name VARCHAR(150),
+    request_type VARCHAR(50) NOT NULL,
+    category VARCHAR(100) NOT NULL,
+    reason VARCHAR(100) NOT NULL,
+    required_by_date DATE,
+    priority VARCHAR(20) NOT NULL DEFAULT 'NORMAL',
+    preferred_specifications JSON,
+    business_justification TEXT,
+    existing_asset_id BIGINT,
+    attachment_url TEXT,
+    status VARCHAR(50) NOT NULL DEFAULT 'SUBMITTED',
+    manager_comments TEXT,
+    rejection_reason TEXT,
+    manager_action_date DATETIME,
+    it_admin_notes TEXT,
+    it_admin_action_date DATETIME,
+    reserved_asset_id BIGINT,
+    reserved_date DATETIME,
+    reserved_by VARCHAR(50),
+    fulfillment_target_date DATE,
+    delivery_collection_details TEXT,
+    allocated_asset_id BIGINT,
+    allocation_id VARCHAR(50),
+    allocated_date DATETIME,
+    allocated_by VARCHAR(50),
+    acknowledged_date DATETIME,
+    tenant_id VARCHAR(100),
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    INDEX idx_req_emp (employee_id),
+    INDEX idx_req_mgr (reporting_manager_id),
+    INDEX idx_req_status (status),
+    INDEX idx_req_tenant (tenant_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- -----------------------------------------------------------------------------
+-- Table: asset_request_audit (Complete timestamped audit trail of request actions)
+-- -----------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS asset_request_audit (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    request_id BIGINT NOT NULL,
+    from_status VARCHAR(50),
+    to_status VARCHAR(50) NOT NULL,
+    action VARCHAR(50) NOT NULL,
+    actor_id VARCHAR(50) NOT NULL,
+    actor_name VARCHAR(150),
+    actor_role VARCHAR(50),
+    comments TEXT,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    INDEX idx_req_audit_req_id (request_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 SET FOREIGN_KEY_CHECKS = 1;

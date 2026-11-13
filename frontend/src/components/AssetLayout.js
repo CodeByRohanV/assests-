@@ -4,11 +4,14 @@ import {
   FiHome, 
   FiBox, 
   FiUsers, 
+  FiUser,
+  FiInbox,
   FiTool, 
   FiShoppingBag, 
   FiBarChart2, 
   FiSettings, 
-  FiLogOut
+  FiLogOut,
+  FiCheckSquare
 } from 'react-icons/fi';
 import { getTenantSubdomain } from '../utils/tenant';
 import { clearSSOToken } from '../auth/SSOHandler';
@@ -16,8 +19,11 @@ import './AssetLayout.css';
 
 const NAV_ITEMS = [
   { id: 'dashboard', path: '/dashboard', label: 'Home', icon: FiHome },
+  { id: 'my-assets', path: '/my-assets', label: 'My Assets', icon: FiUser },
+  { id: 'team-assets', path: '/team-assets', label: 'Team Assets', icon: FiUsers },
+  { id: 'requests', path: '/requests', label: 'Requests', icon: FiInbox },
   { id: 'assets', path: '/assets', label: 'All Assets', icon: FiBox },
-  { id: 'allocations', path: '/allocations', label: 'Allocations', icon: FiUsers },
+  { id: 'allocations', path: '/allocations', label: 'Allocations', icon: FiCheckSquare },
   { id: 'maintenance', path: '/maintenance', label: 'Maintenance', icon: FiTool },
   { id: 'procurement', path: '/procurement', label: 'Procurement', icon: FiShoppingBag },
   { id: 'reports', path: '/reports', label: 'Reports', icon: FiBarChart2 },
@@ -66,6 +72,7 @@ const AssetLayout = ({ children }) => {
         <nav className="asset-sidebar-menu">
           {NAV_ITEMS.map((item) => {
             const isActive = activeItem.id === item.id;
+            const IconComponent = item.icon;
             return (
               <button
                 key={item.id}
@@ -74,6 +81,7 @@ const AssetLayout = ({ children }) => {
                 id={`nav-${item.id}`}
                 title={item.label}
               >
+                <IconComponent className="asset-nav-icon" style={{ marginRight: '8px', flexShrink: 0 }} />
                 <span className="asset-nav-label">{item.label}</span>
               </button>
             );

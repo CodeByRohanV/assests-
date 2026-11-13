@@ -68,6 +68,9 @@ private String location;
     @Enumerated(EnumType.STRING)
     @Column(name = "lifecycle_state", length = 50)
     private AssetLifecycleState lifecycleState = AssetLifecycleState.IN_INVENTORY;
+
+    @Column(name = "reserved_for_request_id")
+    private Long reservedForRequestId;
  
     // Depreciation Settings (Overrides category if set)
     @Column(name = "depreciation_method", length = 50)

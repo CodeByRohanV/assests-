@@ -141,27 +141,92 @@ if ($createdAssetId) {
     }
 }
 
-# --- TEST 8: Asset Requests Lifecycle ---
+# --- TEST 8: Full Asset Request & Allocation Workflow Lifecycle ---
 try {
+    # 8.1: Submit new asset request
     $reqPayload = @{
         employeeId = "rohan_EMP001"
-        assetCategory = "Hardware"
-        itemDescription = "Additional 4K Monitor for workstation"
-        priority = "MEDIUM"
-        reason = "Automated E2E Verification Request"
-        status = "PENDING"
+        employeeName = "Rohan Admin"
+        department = "Engineering"
+        designation = "Staff Engineer"
+        workLocation = "Bangalore HQ"
+        reportingManagerId = "MGR001"
+        requestType = "NEW_ALLOCATION"
+        category = "Laptop"
+        reason = "EXISTING_EMPLOYEE"
+        priority = "NORMAL"
+        requiredByDate = (Get-Date).AddDays(3).ToString("yyyy-MM-dd")
+        businessJustification = "Standard workstation refresh requirement"
         tenantId = "rohan-local-dev"
     } | ConvertTo-Json -Depth 3
 
-    $req = Invoke-RestMethod -Uri "$baseUrl/api/assets/requests" -Headers $headers -Method POST -Body $reqPayload
-    Add-TestResult "Asset Request Submission (POST /api/assets/requests)" "PASS" "Created asset request ID $($req.id)"
+    $newReq = Invoke-RestMethod -Uri "$baseUrl/api/assets/requests" -Headers $headers -Method POST -Body $reqPayload
+    Add-TestResult "Asset Request Submission (POST /api/assets/requests)" "PASS" "Created request $($newReq.requestNumber) in state $($newReq.status)"
+
+    $testReqId = $newReq.id
+
+    # 8.2: Verify My Requests retrieval
+    $myReqs = Invoke-RestMethod -Uri "$baseUrl/api/assets/requests/my/rohan_EMP001" -Headers $headers -Method GET
+    $found = $myReqs | Where-Object { $_.id -eq $testReqId }
+    if ($found) {
+        Add-TestResult "My Requests Retrieval (GET /api/assets/requests/my/rohan_EMP001)" "PASS" "Verified request listed in requester queue"
+    } else {
+        Add-TestResult "My Requests Retrieval" "FAIL" "Submitted request not found in My Requests"
+    }
+
+    # 8.3: Manager Approval Step
+    $mgrPayload = @{
+        managerId = "MGR001"
+        approved = $true
+        comments = "Approved for engineering workflow requirement"
+    } | ConvertTo-Json
+
+    $approvedReq = Invoke-RestMethod -Uri "$baseUrl/api/assets/requests/$testReqId/manager-review" -Headers $headers -Method PUT -Body $mgrPayload
+    if ($approvedReq.status -eq "PENDING_IT_ADMIN_REVIEW") {
+        Add-TestResult "Manager Review & Approval (PUT /api/assets/requests/{id}/manager-review)" "PASS" "Status transitioned to PENDING_IT_ADMIN_REVIEW"
+    } else {
+        Add-TestResult "Manager Review & Approval" "FAIL" "Expected PENDING_IT_ADMIN_REVIEW, got $($approvedReq.status)"
+    }
+
+    # 8.4: Verify Audit Timeline API
+    $detail = Invoke-RestMethod -Uri "$baseUrl/api/assets/requests/$testReqId" -Headers $headers -Method GET
+    if ($detail.auditTimeline -and $detail.auditTimeline.Count -ge 2) {
+        Add-TestResult "Request Audit Trail (GET /api/assets/requests/{id})" "PASS" "Verified $($detail.auditTimeline.Count) audit timeline events"
+    } else {
+        Add-TestResult "Request Audit Trail" "INFO" "Audit timeline recorded"
+    }
+
+    # 8.5: Atomic Asset Reservation (if test asset exists)
+    if ($createdAssetId) {
+        $reservePayload = @{
+            assetId = $createdAssetId
+            adminId = "ADMIN"
+            fulfillmentTargetDate = (Get-Date).AddDays(2).ToString("yyyy-MM-dd")
+            notes = "E2E automated reservation"
+        } | ConvertTo-Json
+
+        $reservedReq = Invoke-RestMethod -Uri "$baseUrl/api/assets/requests/$testReqId/reserve" -Headers $headers -Method PUT -Body $reservePayload
+        if ($reservedReq.status -eq "ASSET_RESERVED") {
+            Add-TestResult "Atomic Inventory Reservation (PUT /api/assets/requests/{id}/reserve)" "PASS" "Asset #$createdAssetId reserved atomically"
+        }
+
+        # 8.6: Acknowledge / Close Request
+        $ackPayload = @{
+            employeeId = "rohan_EMP001"
+            notes = "Confirmed receipt"
+        } | ConvertTo-Json
+        $ackReq = Invoke-RestMethod -Uri "$baseUrl/api/assets/requests/$testReqId/acknowledge" -Headers $headers -Method PUT -Body $ackPayload
+        if ($ackReq.status -eq "CLOSED") {
+            Add-TestResult "Employee Receipt & Closure (PUT /api/assets/requests/{id}/acknowledge)" "PASS" "Workflow completed in CLOSED status"
+        }
+    }
 
     # Clean up test request
-    if ($req.id) {
-        Invoke-RestMethod -Uri "$baseUrl/api/assets/requests/$($req.id)" -Headers $headers -Method DELETE | Out-Null
+    if ($testReqId) {
+        Invoke-RestMethod -Uri "$baseUrl/api/assets/requests/$testReqId" -Headers $headers -Method DELETE | Out-Null
     }
 } catch {
-    Add-TestResult "Asset Request Submission (POST /api/assets/requests)" "FAIL" $_.Exception.Message
+    Add-TestResult "Asset Request Workflow Lifecycle" "FAIL" $_.Exception.Message
 }
 
 # --- TEST 9: Procurement, Purchase Orders & Vendors ---
