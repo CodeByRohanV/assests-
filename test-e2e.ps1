@@ -196,10 +196,34 @@ try {
         Add-TestResult "Request Audit Trail" "INFO" "Audit timeline recorded"
     }
 
-    # 8.5: Atomic Asset Reservation (if test asset exists)
-    if ($createdAssetId) {
+    # 8.5: Find or create an available in-stock asset for reservation
+    $stockAssets = Invoke-RestMethod -Uri "$baseUrl/api/assets" -Headers $headers -Method GET
+    $targetStockAsset = $stockAssets | Where-Object { 
+        $_.lifecycleState -in @('IN_STOCK', 'IN_INVENTORY', 'AVAILABLE', 'INSTOCK') -and -not $_.reservedForRequestId -and -not $_.assignedToEmployee
+    } | Select-Object -First 1
+
+    $createdReserveAssetId = $null
+    if (-not $targetStockAsset) {
+        $resTag = "TAG-RES-" + (Get-Random -Minimum 1000 -Maximum 9999)
+        $newStockPayload = @{
+            assetId = "AST-" + $resTag
+            assetTag = $resTag
+            serialNumber = "SN-" + $resTag
+            category = @{ id = 1; name = "Hardware" }
+            subCategory = @{ id = 5; name = "Laptops" }
+            price = 65000.00
+            location = "Bangalore Tech Hub"
+            status = "IN_STOCK"
+            conditionAtStock = "EXCELLENT"
+            tenantId = "rohan-local-dev"
+        } | ConvertTo-Json -Depth 3
+        $targetStockAsset = Invoke-RestMethod -Uri "$baseUrl/api/assets?userId=ADMIN" -Headers $headers -Method POST -Body $newStockPayload
+        $createdReserveAssetId = $targetStockAsset.id
+    }
+
+    if ($targetStockAsset) {
         $reservePayload = @{
-            assetId = $createdAssetId
+            assetId = $targetStockAsset.id
             adminId = "ADMIN"
             fulfillmentTargetDate = (Get-Date).AddDays(2).ToString("yyyy-MM-dd")
             notes = "E2E automated reservation"
@@ -207,7 +231,9 @@ try {
 
         $reservedReq = Invoke-RestMethod -Uri "$baseUrl/api/assets/requests/$testReqId/reserve" -Headers $headers -Method PUT -Body $reservePayload
         if ($reservedReq.status -eq "ASSET_RESERVED") {
-            Add-TestResult "Atomic Inventory Reservation (PUT /api/assets/requests/{id}/reserve)" "PASS" "Asset #$createdAssetId reserved atomically"
+            Add-TestResult "Atomic Inventory Reservation (PUT /api/assets/requests/{id}/reserve)" "PASS" "Asset #$($targetStockAsset.id) reserved atomically"
+        } else {
+            Add-TestResult "Atomic Inventory Reservation" "FAIL" "Expected ASSET_RESERVED, got $($reservedReq.status)"
         }
 
         # 8.6: Acknowledge / Close Request
@@ -218,6 +244,12 @@ try {
         $ackReq = Invoke-RestMethod -Uri "$baseUrl/api/assets/requests/$testReqId/acknowledge" -Headers $headers -Method PUT -Body $ackPayload
         if ($ackReq.status -eq "CLOSED") {
             Add-TestResult "Employee Receipt & Closure (PUT /api/assets/requests/{id}/acknowledge)" "PASS" "Workflow completed in CLOSED status"
+        }
+
+        if ($createdReserveAssetId) {
+            try {
+                Invoke-RestMethod -Uri "$baseUrl/api/assets/$createdReserveAssetId?userId=ADMIN" -Headers $headers -Method DELETE | Out-Null
+            } catch {}
         }
     }
 
