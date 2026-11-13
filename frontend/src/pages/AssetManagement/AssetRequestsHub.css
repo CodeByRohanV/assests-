@@ -419,3 +419,300 @@
   gap: 10px;
   background: #F8FAFC;
 }
+
+/* Category & Request Badges */
+.arh-cat-icon {
+  width: 36px;
+  height: 36px;
+  border-radius: 8px;
+  background: #E8F5F2;
+  color: #0B7F72;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 17px;
+  flex-shrink: 0;
+}
+
+.arh-req-type-pill {
+  font-size: 10.5px;
+  font-weight: 700;
+  padding: 1px 7px;
+  border-radius: 4px;
+  background: #F1F5F9;
+  color: #475569;
+  border: 1px solid #E2E8F0;
+  white-space: nowrap;
+}
+
+/* Requester Avatar & Behalf Badge */
+.arh-avatar {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #0B7F72 0%, #086358 100%);
+  color: #FFFFFF;
+  font-size: 11px;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.arh-behalf-pill {
+  display: inline-flex;
+  align-items: center;
+  margin-top: 2px;
+  font-size: 10px;
+  font-weight: 700;
+  color: #1D4ED8;
+  background: #EFF6FF;
+  border: 1px solid #BFDBFE;
+  padding: 1px 6px;
+  border-radius: 4px;
+}
+
+/* Status Dot */
+.arh-status-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+  display: inline-block;
+}
+
+.arh-status-tag.orange {
+  background: #FFEDD5;
+  color: #C2410C;
+}
+
+.arh-status-tag.cyan {
+  background: #CFFAFE;
+  color: #0E7490;
+}
+
+.arh-priority-tag.high {
+  background: #FEF3C7;
+  color: #B45309;
+  border: 1px solid #FDE68A;
+}
+
+.arh-priority-tag.normal {
+  background: #F1F5F9;
+  color: #475569;
+}
+
+/* Next Action Card (COO Image 3 Feature) */
+.arh-next-action-card {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  border: 1px solid #E2E8F0;
+  background: #FFFFFF;
+  max-width: 250px;
+  transition: all 0.15s ease;
+}
+
+.arh-next-action-card:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.04);
+}
+
+.arh-na-icon {
+  font-size: 14px;
+  margin-top: 1px;
+  flex-shrink: 0;
+}
+
+.arh-na-content {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.arh-na-title {
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.3;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.arh-na-sub {
+  font-size: 11px;
+  opacity: 0.85;
+  line-height: 1.25;
+  margin-top: 1px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.arh-next-action-card.amber {
+  background: #FFFBEB;
+  border-color: #FDE68A;
+  color: #92400E;
+}
+
+.arh-next-action-card.indigo {
+  background: #EEF2FF;
+  border-color: #C7D2FE;
+  color: #3730A3;
+}
+
+.arh-next-action-card.teal {
+  background: #F0FDFA;
+  border-color: #99F6E4;
+  color: #0F766E;
+}
+
+.arh-next-action-card.orange {
+  background: #FFF7ED;
+  border-color: #FED7AA;
+  color: #C2410C;
+}
+
+.arh-next-action-card.purple {
+  background: #FAF5FF;
+  border-color: #E9D5FF;
+  color: #6B21A8;
+}
+
+.arh-next-action-card.cyan {
+  background: #ECFEFF;
+  border-color: #A5F3FC;
+  color: #0E7490;
+}
+
+.arh-next-action-card.emerald {
+  background: #ECFDF5;
+  border-color: #A7F3D0;
+  color: #047857;
+}
+
+.arh-next-action-card.rose {
+  background: #FEF2F2;
+  border-color: #FECACA;
+  color: #991B1B;
+}
+
+.arh-next-action-card.slate {
+  background: #F8FAFC;
+  border-color: #E2E8F0;
+  color: #475569;
+}
+
+/* 5-Stage Mini Stepper (COO Workflow Tracking) */
+.arh-mini-stepper {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.arh-mini-step {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  position: relative;
+}
+
+.arh-mini-step:not(:last-child)::after {
+  content: '';
+  position: absolute;
+  top: 9px;
+  left: calc(100% - 1px);
+  width: 6px;
+  height: 2px;
+  background: #E2E8F0;
+}
+
+.arh-mini-step.done:not(:last-child)::after {
+  background: #0B7F72;
+}
+
+.arh-mini-dot {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  font-size: 10px;
+  font-weight: 700;
+  border: 1.5px solid #CBD5E1;
+  background: #F8FAFC;
+  color: #94A3B8;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: all 0.2s ease;
+}
+
+.arh-mini-step.done .arh-mini-dot {
+  background: #0B7F72;
+  border-color: #0B7F72;
+  color: #FFFFFF;
+}
+
+.arh-mini-step.active .arh-mini-dot {
+  background: #E8F5F2;
+  border-color: #0B7F72;
+  color: #0B7F72;
+  box-shadow: 0 0 0 3px rgba(11, 127, 114, 0.2);
+}
+
+.arh-mini-step.failed .arh-mini-dot {
+  background: #FEF2F2;
+  border-color: #DC2626;
+  color: #DC2626;
+}
+
+.arh-mini-label {
+  font-size: 9px;
+  font-weight: 700;
+  color: #94A3B8;
+  text-transform: uppercase;
+  letter-spacing: 0.3px;
+}
+
+.arh-mini-step.done .arh-mini-label {
+  color: #334155;
+}
+
+.arh-mini-step.active .arh-mini-label {
+  color: #0B7F72;
+}
+
+/* IT Review Decision Cards */
+.arh-decision-card {
+  border: 1.5px solid #E2E8F0;
+  border-radius: 8px;
+  background: #FFFFFF;
+  padding: 10px 8px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+  font-size: 12px;
+  font-weight: 600;
+  color: #475569;
+  transition: all 0.15s ease;
+}
+
+.arh-decision-card i {
+  font-size: 18px;
+}
+
+.arh-decision-card:hover {
+  border-color: #CBD5E1;
+  background: #F8FAFC;
+}
+
+.arh-decision-card.active {
+  border-color: #0B7F72;
+  background: #E8F5F2;
+  color: #0B7F72;
+}

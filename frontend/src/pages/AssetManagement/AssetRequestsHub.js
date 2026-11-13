@@ -65,6 +65,14 @@ const AssetRequestsHub = () => {
     deliveryDetails: 'Direct handover at Bangalore IT desk',
   });
 
+  // IT Review Modal State (for IT to approve, route to procurement, or reject)
+  const [itReviewModal, setItReviewModal] = useState({
+    isOpen: false,
+    request: null,
+    decision: 'AWAITING_PROCUREMENT', // 'APPROVED' | 'AWAITING_PROCUREMENT' | 'REJECT'
+    notes: '',
+  });
+
   // Filters
   const [searchTerm, setSearchTerm] = useState('');
   const [statusFilter, setStatusFilter] = useState('ALL');
@@ -256,6 +264,203 @@ const AssetRequestsHub = () => {
     }
   };
 
+  // Handler: IT Review (Approve, Route to Procurement, or Reject)
+  const handleItReviewSubmit = async () => {
+    const { request, decision, notes } = itReviewModal;
+    if (!request) return;
+
+    if (decision === 'REJECT' && !notes.trim()) {
+      showToast('Rejection reason / notes are mandatory when declining.');
+      return;
+    }
+
+    try {
+      await api.put(`/assets/requests/${request.id}/it-review`, {
+        adminId: currentEmpId,
+        decision,
+        notes,
+      });
+
+      const label = decision === 'AWAITING_PROCUREMENT' ? 'routed to Procurement' : (decision === 'REJECT' ? 'rejected' : 'approved');
+      showToast(`Request ${request.requestNumber} ${label}.`);
+      setItReviewModal({ isOpen: false, request: null, decision: 'AWAITING_PROCUREMENT', notes: '' });
+      fetchRequests();
+      fetchInventory();
+    } catch (err) {
+      const msg = err.response?.data?.error || err.message || 'IT Review action failed';
+      showToast(msg);
+    }
+  };
+
+  // Helper: Next Action resolution matching COO Image 3 & 5
+  const getNextActionInfo = (r) => {
+    switch (r.status) {
+      case 'DRAFT':
+        return {
+          action: 'Requester to complete & submit',
+          sub: 'Draft saved in workspace',
+          icon: 'bi-pencil-square',
+          tone: 'slate'
+        };
+      case 'SUBMITTED':
+      case 'PENDING_MANAGER_APPROVAL':
+        return {
+          action: 'Manager to review',
+          sub: `Pending review by ${r.reportingManagerName || 'Reporting Manager'}`,
+          icon: 'bi-person-check',
+          tone: 'amber'
+        };
+      case 'PENDING_IT_ADMIN_REVIEW':
+        return {
+          action: 'IT to check stock',
+          sub: 'Validate inventory, specs & budget',
+          icon: 'bi-shield-check',
+          tone: 'indigo'
+        };
+      case 'APPROVED':
+        return {
+          action: 'Awaiting allocation',
+          sub: 'Approved; awaiting inventory reservation',
+          icon: 'bi-box-seam',
+          tone: 'teal'
+        };
+      case 'AWAITING_PROCUREMENT':
+        return {
+          action: 'IT procuring stock',
+          sub: 'Out of stock; purchase order initiated',
+          icon: 'bi-cart-check',
+          tone: 'orange'
+        };
+      case 'ASSET_RESERVED':
+        return {
+          action: 'Ready for collection / dispatch',
+          sub: r.reservedAssetId ? `Asset #${r.reservedAssetId} staged in IT room` : 'Asset locked in inventory',
+          icon: 'bi-bookmark-check',
+          tone: 'purple'
+        };
+      case 'READY_FOR_COLLECTION':
+        return {
+          action: 'Ready for collection',
+          sub: 'Staged at IT desk for employee pickup',
+          icon: 'bi-box-arrow-up-right',
+          tone: 'cyan'
+        };
+      case 'ALLOCATED':
+        return {
+          action: 'Employee acknowledgement pending',
+          sub: 'Awaiting requester receipt confirmation',
+          icon: 'bi-pen',
+          tone: 'emerald'
+        };
+      case 'CLOSED':
+        return {
+          action: 'Workflow complete',
+          sub: 'Receipt confirmed; active in My Assets',
+          icon: 'bi-check-all',
+          tone: 'emerald'
+        };
+      case 'REJECTED':
+        return {
+          action: 'Reason provided',
+          sub: r.rejectionReason || 'Declined during review',
+          icon: 'bi-x-circle',
+          tone: 'rose'
+        };
+      case 'CANCELLED':
+        return {
+          action: 'Cancelled',
+          sub: 'Withdrawn by requester',
+          icon: 'bi-slash-circle',
+          tone: 'slate'
+        };
+      default:
+        return {
+          action: 'In Progress',
+          sub: r.status,
+          icon: 'bi-clock',
+          tone: 'slate'
+        };
+    }
+  };
+
+  const getInitials = (name) => {
+    if (!name) return 'U';
+    const parts = name.trim().split(/\s+/);
+    if (parts.length === 1) return parts[0].substring(0, 2).toUpperCase();
+    return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
+  };
+
+  const getCategoryIcon = (cat) => {
+    const c = (cat || '').toLowerCase();
+    if (c.includes('laptop') || c.includes('macbook')) return 'bi-laptop';
+    if (c.includes('desktop') || c.includes('pc')) return 'bi-pc-display';
+    if (c.includes('monitor') || c.includes('display')) return 'bi-display';
+    if (c.includes('phone') || c.includes('mobile')) return 'bi-phone';
+    if (c.includes('tablet') || c.includes('ipad')) return 'bi-tablet';
+    if (c.includes('access') || c.includes('headset') || c.includes('mouse') || c.includes('key')) return 'bi-headphones';
+    if (c.includes('soft') || c.includes('license')) return 'bi-key';
+    return 'bi-box-seam';
+  };
+
+  // 5-Stage Mini Stepper (Submit -> Manager -> IT Review -> Allocation -> Acknowledgement)
+  const renderWorkflowStepper = (r) => {
+    const isLowCost = r.category === 'Accessories' || r.category === 'Software/License';
+    const steps = isLowCost ? [
+      { id: 1, label: 'Req' },
+      { id: 2, label: 'IT' },
+      { id: 3, label: 'Alloc' },
+      { id: 4, label: 'Ack' }
+    ] : [
+      { id: 1, label: 'Req' },
+      { id: 2, label: 'Mgr' },
+      { id: 3, label: 'IT' },
+      { id: 4, label: 'Alloc' },
+      { id: 5, label: 'Ack' }
+    ];
+
+    let currentStep = 1;
+    let isCompleted = false;
+    let isRejected = r.status === 'REJECTED';
+    let isCancelled = r.status === 'CANCELLED';
+
+    if (r.status === 'SUBMITTED' || r.status === 'PENDING_MANAGER_APPROVAL') {
+      currentStep = isLowCost ? 2 : 2;
+    } else if (r.status === 'PENDING_IT_ADMIN_REVIEW') {
+      currentStep = isLowCost ? 2 : 3;
+    } else if (r.status === 'APPROVED' || r.status === 'AWAITING_PROCUREMENT' || r.status === 'ASSET_RESERVED' || r.status === 'READY_FOR_COLLECTION') {
+      currentStep = isLowCost ? 3 : 4;
+    } else if (r.status === 'ALLOCATED') {
+      currentStep = isLowCost ? 4 : 5;
+    } else if (r.status === 'CLOSED') {
+      currentStep = steps.length;
+      isCompleted = true;
+    }
+
+    return (
+      <div className="arh-mini-stepper">
+        {steps.map((st, idx) => {
+          const stepNum = idx + 1;
+          const done = isCompleted || stepNum < currentStep;
+          const active = !isCompleted && !isRejected && !isCancelled && stepNum === currentStep;
+          const failed = isRejected && stepNum === currentStep;
+
+          return (
+            <div 
+              key={st.id} 
+              className={`arh-mini-step ${done ? 'done' : ''} ${active ? 'active' : ''} ${failed ? 'failed' : ''}`}
+              title={`Stage ${stepNum}: ${st.label}`}
+            >
+              <div className="arh-mini-dot">
+                {done ? <i className="bi bi-check" /> : (failed ? <i className="bi bi-x" /> : stepNum)}
+              </div>
+              <span className="arh-mini-label">{st.label}</span>
+            </div>
+          );
+        })}
+      </div>
+    );
+  };
+
   const getStatusBadgeClass = (status) => {
     switch (status) {
       case 'PENDING_MANAGER_APPROVAL':
@@ -264,7 +469,10 @@ const AssetRequestsHub = () => {
       case 'PENDING_IT_ADMIN_REVIEW':
       case 'APPROVED':
         return 'indigo';
+      case 'AWAITING_PROCUREMENT':
+        return 'orange';
       case 'ASSET_RESERVED':
+      case 'READY_FOR_COLLECTION':
         return 'purple';
       case 'ALLOCATED':
       case 'CLOSED':
@@ -400,14 +608,13 @@ const AssetRequestsHub = () => {
             <table className="arh-table">
               <thead>
                 <tr>
-                  <th>Request #</th>
-                  {activeTab !== 'my' && <th>Requester</th>}
-                  <th>Category & Type</th>
-                  <th>Reason</th>
-                  <th>Priority</th>
-                  <th>Status</th>
-                  <th>Pending With</th>
-                  <th style={{ textAlign: 'right' }}>Actions</th>
+                  <th style={{ minWidth: '220px' }}>Request Item</th>
+                  {activeTab !== 'my' && <th style={{ minWidth: '170px' }}>Requester</th>}
+                  <th style={{ minWidth: '110px' }}>Priority & Date</th>
+                  <th style={{ minWidth: '140px' }}>Status</th>
+                  <th style={{ minWidth: '220px' }}>Next Action</th>
+                  <th style={{ minWidth: '180px' }}>Workflow Progress</th>
+                  <th style={{ textAlign: 'right', minWidth: '150px' }}>Actions</th>
                 </tr>
               </thead>
               <tbody>
@@ -416,72 +623,105 @@ const AssetRequestsHub = () => {
                   const isPendingIT = r.status === 'PENDING_IT_ADMIN_REVIEW' || r.status === 'APPROVED';
                   const isReserved = r.status === 'ASSET_RESERVED';
                   const isAllocated = r.status === 'ALLOCATED';
+                  const nextAction = getNextActionInfo(r);
 
                   return (
                     <tr key={r.id}>
+                      {/* Request Item */}
                       <td>
-                        <span
-                          className="arh-req-badge"
-                          onClick={() => setTimelineRequestId(r.id)}
-                          title="Click to view full workflow timeline"
-                        >
-                          {r.requestNumber || `REQ-${r.id}`}
-                        </span>
-                        <div style={{ fontSize: '11px', color: '#94A3B8', marginTop: '2px' }}>
-                          {r.requestedDate ? new Date(r.requestedDate).toLocaleDateString() : '-'}
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+                          <div className="arh-cat-icon">
+                            <i className={`bi ${getCategoryIcon(r.category)}`} />
+                          </div>
+                          <div>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                              <span style={{ fontWeight: 700, color: '#0F172A', fontSize: '13.5px' }}>{r.category}</span>
+                              <span className="arh-req-type-pill">{r.requestType?.replace(/_/g, ' ')}</span>
+                            </div>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: '6px', marginTop: '2px' }}>
+                              <span
+                                className="arh-req-badge"
+                                onClick={() => setTimelineRequestId(r.id)}
+                                title="Click to view full workflow timeline"
+                              >
+                                {r.requestNumber || `REQ-${r.id}`}
+                              </span>
+                              <span style={{ fontSize: '11px', color: '#CBD5E1' }}>•</span>
+                              <span style={{ fontSize: '11.5px', color: '#64748B', maxWidth: '140px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={r.reason}>
+                                {r.reason?.replace(/_/g, ' ')}
+                              </span>
+                            </div>
+                          </div>
                         </div>
                       </td>
 
+                      {/* Requester Column (if activeTab !== 'my') */}
                       {activeTab !== 'my' && (
                         <td>
-                          <div style={{ fontWeight: 600, color: '#0F172A' }}>{r.employeeName}</div>
-                          <div style={{ fontSize: '11.5px', color: '#64748B' }}>{r.employeeId} • {r.department || 'General'}</div>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                            <div className="arh-avatar">{getInitials(r.employeeName)}</div>
+                            <div>
+                              <div style={{ fontWeight: 600, color: '#0F172A', fontSize: '13px' }}>{r.employeeName}</div>
+                              <div style={{ fontSize: '11px', color: '#64748B' }}>{r.employeeId} • {r.department || 'General'}</div>
+                              {r.isOnBehalfOf && (
+                                <span className="arh-behalf-pill">
+                                  <i className="bi bi-people me-1" /> On behalf of
+                                </span>
+                              )}
+                            </div>
+                          </div>
                         </td>
                       )}
 
+                      {/* Priority & Date */}
                       <td>
-                        <div style={{ fontWeight: 600 }}>{r.category}</div>
-                        <div style={{ fontSize: '11.5px', color: '#64748B' }}>{r.requestType?.replace(/_/g, ' ')}</div>
-                      </td>
-
-                      <td>
-                        <div style={{ maxWidth: '180px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                          {r.reason?.replace(/_/g, ' ')}
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: '3px' }}>
+                          <span className={`arh-priority-tag ${r.priority === 'URGENT' ? 'urgent' : (r.priority === 'HIGH' ? 'high' : '')}`}>
+                            {r.priority}
+                          </span>
+                          <span style={{ fontSize: '11px', color: '#64748B' }}>
+                            <i className="bi bi-calendar3 me-1" />
+                            {r.requiredByDate ? new Date(r.requiredByDate).toLocaleDateString() : 'ASAP'}
+                          </span>
                         </div>
                       </td>
 
+                      {/* Status */}
                       <td>
-                        <span className={`arh-priority-tag ${r.priority === 'URGENT' ? 'urgent' : ''}`}>
-                          {r.priority}
-                        </span>
-                      </td>
-
-                      <td>
-                        <span className={`arh-status-tag ${getStatusBadgeClass(r.status)}`}>
-                          <span style={{ width: '6px', height: '6px', borderRadius: '50%', background: 'currentColor' }} />
-                          {r.status.replace(/_/g, ' ')}
-                        </span>
-                      </td>
-
-                      <td>
-                        <div style={{ fontSize: '12.5px', color: '#475569' }}>
-                          {isPendingMgr ? (
-                            <span><i className="bi bi-person me-1" /> {r.reportingManagerName || 'Reporting Manager'}</span>
-                          ) : isPendingIT ? (
-                            <span style={{ color: '#4F46E5', fontWeight: 600 }}><i className="bi bi-shield me-1" /> IT / Admin Queue</span>
-                          ) : isReserved ? (
-                            <span style={{ color: '#7C3AED', fontWeight: 600 }}><i className="bi bi-box me-1" /> Ready for Handover</span>
-                          ) : isAllocated ? (
-                            <span style={{ color: '#059669', fontWeight: 600 }}><i className="bi bi-check me-1" /> Handed Over</span>
-                          ) : (
-                            <span>Workflow Complete</span>
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: '3px', alignItems: 'flex-start' }}>
+                          <span className={`arh-status-tag ${getStatusBadgeClass(r.status)}`}>
+                            <span className="arh-status-dot" />
+                            {r.status.replace(/_/g, ' ')}
+                          </span>
+                          {r.reservedAssetId && (
+                            <span style={{ fontSize: '11px', color: '#7C3AED', fontWeight: 600 }}>
+                              <i className="bi bi-lock me-1" /> Asset #{r.reservedAssetId}
+                            </span>
                           )}
                         </div>
                       </td>
 
+                      {/* Next Action (COO Image 3 Feature) */}
+                      <td>
+                        <div className={`arh-next-action-card ${nextAction.tone}`}>
+                          <div className="arh-na-icon">
+                            <i className={`bi ${nextAction.icon}`} />
+                          </div>
+                          <div className="arh-na-content">
+                            <div className="arh-na-title">{nextAction.action}</div>
+                            <div className="arh-na-sub" title={nextAction.sub}>{nextAction.sub}</div>
+                          </div>
+                        </div>
+                      </td>
+
+                      {/* Workflow Progress (5-step pipeline) */}
+                      <td>
+                        {renderWorkflowStepper(r)}
+                      </td>
+
+                      {/* Actions */}
                       <td style={{ textAlign: 'right' }}>
                         <div className="arh-actions-cell" style={{ justifyContent: 'flex-end' }}>
-                          {/* Timeline Drawer Button */}
                           <button
                             className="arh-action-btn"
                             onClick={() => setTimelineRequestId(r.id)}
@@ -537,10 +777,21 @@ const AssetRequestsHub = () => {
                             <>
                               {isPendingIT && (
                                 <button
+                                  className="arh-action-btn"
+                                  style={{ background: '#EEF2FF', borderColor: '#C7D2FE', color: '#4338CA' }}
+                                  onClick={() => setItReviewModal({ isOpen: true, request: r, decision: 'APPROVED', notes: '' })}
+                                  title="Review & Route (Stock Check / Procurement)"
+                                >
+                                  <i className="bi bi-sliders" /> IT Review
+                                </button>
+                              )}
+
+                              {isPendingIT && (
+                                <button
                                   className="arh-action-btn reserve"
                                   onClick={() => setReserveModal({ isOpen: true, request: r, selectedAssetId: '', targetDate: '', notes: '' })}
                                 >
-                                  <i className="bi bi-bookmark-plus" /> Reserve Stock
+                                  <i className="bi bi-bookmark-plus" /> Reserve
                                 </button>
                               )}
 
@@ -843,6 +1094,94 @@ const AssetRequestsHub = () => {
                 disabled={!allocateModal.selectedAssetId}
               >
                 Record Handover & Allocate
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* IT Admin Review & Procurement Routing Modal */}
+      {itReviewModal.isOpen && (
+        <div className="arh-modal-backdrop" onClick={() => setItReviewModal({ ...itReviewModal, isOpen: false })}>
+          <div className="arh-modal-box" onClick={e => e.stopPropagation()}>
+            <div className="arh-modal-header">
+              <h4 className="arh-modal-title">
+                <i className="bi bi-shield-check text-primary me-2" />
+                IT / Admin Review: {itReviewModal.request?.requestNumber}
+              </h4>
+              <button className="ard-close-btn" onClick={() => setItReviewModal({ ...itReviewModal, isOpen: false })}>
+                <i className="bi bi-x-lg" />
+              </button>
+            </div>
+            <div className="arh-modal-body">
+              <div style={{ background: '#F8FAFC', border: '1px solid #E2E8F0', borderRadius: '8px', padding: '12px' }}>
+                <div style={{ fontWeight: 700, color: '#0F172A', fontSize: '13.5px' }}>
+                  {itReviewModal.request?.category} • {itReviewModal.request?.requestType?.replace(/_/g, ' ')}
+                </div>
+                <div style={{ fontSize: '12px', color: '#64748B', marginTop: '2px' }}>
+                  Requester: <strong>{itReviewModal.request?.employeeName}</strong> ({itReviewModal.request?.department}) • Priority: <span style={{ fontWeight: 700, color: itReviewModal.request?.priority === 'URGENT' ? '#DC2626' : '#2563EB' }}>{itReviewModal.request?.priority}</span>
+                </div>
+              </div>
+
+              <div>
+                <label style={{ fontSize: '12.5px', fontWeight: 600, color: '#334155', display: 'block', marginBottom: '8px' }}>
+                  Review Decision:
+                </label>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '8px' }}>
+                  <button
+                    type="button"
+                    className={`arh-decision-card ${itReviewModal.decision === 'APPROVED' ? 'active' : ''}`}
+                    onClick={() => setItReviewModal({ ...itReviewModal, decision: 'APPROVED' })}
+                  >
+                    <i className="bi bi-check-circle-fill text-success" />
+                    <span>Approve</span>
+                  </button>
+                  <button
+                    type="button"
+                    className={`arh-decision-card ${itReviewModal.decision === 'AWAITING_PROCUREMENT' ? 'active' : ''}`}
+                    onClick={() => setItReviewModal({ ...itReviewModal, decision: 'AWAITING_PROCUREMENT' })}
+                  >
+                    <i className="bi bi-cart-check-fill text-warning" />
+                    <span>Procure</span>
+                  </button>
+                  <button
+                    type="button"
+                    className={`arh-decision-card ${itReviewModal.decision === 'REJECT' ? 'active' : ''}`}
+                    onClick={() => setItReviewModal({ ...itReviewModal, decision: 'REJECT' })}
+                  >
+                    <i className="bi bi-x-circle-fill text-danger" />
+                    <span>Reject</span>
+                  </button>
+                </div>
+              </div>
+
+              <div>
+                <label style={{ fontSize: '12.5px', fontWeight: 600, color: itReviewModal.decision === 'REJECT' ? '#DC2626' : '#334155', display: 'block', marginBottom: '6px' }}>
+                  {itReviewModal.decision === 'REJECT' ? 'Rejection Reason (Mandatory) *:' : 'IT Admin Notes / Procurement Sourcing Plan:'}
+                </label>
+                <textarea
+                  className="ard-textarea"
+                  placeholder={itReviewModal.decision === 'REJECT' 
+                    ? "Provide detailed business reason for declining..." 
+                    : "e.g. Sourcing PO #8892 from Dell vendor or asset staged in locker..."}
+                  value={itReviewModal.notes}
+                  onChange={(e) => setItReviewModal({ ...itReviewModal, notes: e.target.value })}
+                />
+              </div>
+            </div>
+            <div className="arh-modal-footer">
+              <button
+                className="ard-btn ard-btn-cancel"
+                onClick={() => setItReviewModal({ ...itReviewModal, isOpen: false })}
+              >
+                Cancel
+              </button>
+              <button
+                className="ard-btn ard-btn-submit"
+                style={itReviewModal.decision === 'REJECT' ? { background: '#DC2626', borderColor: '#DC2626' } : {}}
+                onClick={handleItReviewSubmit}
+              >
+                Confirm Decision
               </button>
             </div>
           </div>

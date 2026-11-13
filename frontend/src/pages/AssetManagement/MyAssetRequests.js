@@ -68,6 +68,21 @@ const MyAssetRequests = () => {
         }
     };
 
+    const handleRequestAcknowledge = async (requestId) => {
+        try {
+            await api.put(`/assets/requests/${requestId}/acknowledge`, {
+                employeeId,
+                notes: 'Receipt acknowledged by employee from My Assets'
+            });
+            fetchMyAssets();
+            fetchMyRequests();
+            showToast("Equipment receipt confirmed. Request closed!");
+        } catch (error) {
+            console.error("Error acknowledging request receipt:", error);
+            showToast("Failed to acknowledge receipt.");
+        }
+    };
+
     const formatDate = (dateString) => {
         if (!dateString) return '-';
         let date;
@@ -120,6 +135,30 @@ const MyAssetRequests = () => {
                 return { bg: '#F1F5F9', color: '#64748B', label: 'Cancelled' };
             default:
                 return { bg: '#F8FAFC', color: '#64748B', label: status };
+        }
+    };
+
+    const getNextAction = (status, r) => {
+        switch (status) {
+            case 'SUBMITTED':
+            case 'PENDING_MANAGER_APPROVAL':
+                return { text: 'Manager to review', sub: r.reportingManagerName ? `Pending ${r.reportingManagerName}` : 'Manager review', icon: 'bi-person-check', color: '#B45309', bg: '#FEF3C7' };
+            case 'PENDING_IT_ADMIN_REVIEW':
+                return { text: 'IT to check stock', sub: 'Inventory check', icon: 'bi-shield-check', color: '#3730A3', bg: '#E0E7FF' };
+            case 'APPROVED':
+                return { text: 'Awaiting allocation', sub: 'Approved by reviewers', icon: 'bi-box-seam', color: '#0F766E', bg: '#CCFBF1' };
+            case 'AWAITING_PROCUREMENT':
+                return { text: 'IT procuring stock', sub: 'Purchase order in progress', icon: 'bi-cart-check', color: '#C2410C', bg: '#FFEDD5' };
+            case 'ASSET_RESERVED':
+                return { text: 'Ready for collection', sub: 'Asset reserved in stock', icon: 'bi-bookmark-check', color: '#6B21A8', bg: '#F3E8FF' };
+            case 'ALLOCATED':
+                return { text: 'Employee acknowledgement pending', sub: 'Confirm receipt below', icon: 'bi-pen', color: '#065F46', bg: '#D1FAE5' };
+            case 'REJECTED':
+                return { text: 'Reason provided', sub: r.rejectionReason || 'Declined', icon: 'bi-x-circle', color: '#B91C1C', bg: '#FEE2E2' };
+            case 'CLOSED':
+                return { text: 'Workflow complete', sub: 'Receipt confirmed', icon: 'bi-check-all', color: '#047857', bg: '#ECFDF5' };
+            default:
+                return { text: 'In progress', sub: status, icon: 'bi-clock', color: '#475569', bg: '#F1F5F9' };
         }
     };
 
@@ -272,43 +311,96 @@ const MyAssetRequests = () => {
                         <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', fontSize: '13px' }}>
                             <thead>
                                 <tr style={{ background: '#F8FAFC', borderBottom: '1px solid #E2E8F0' }}>
-                                    <th style={{ padding: '12px 16px', color: '#475569', fontWeight: 700 }}>Request #</th>
-                                    <th style={{ padding: '12px 16px', color: '#475569', fontWeight: 700 }}>Category</th>
-                                    <th style={{ padding: '12px 16px', color: '#475569', fontWeight: 700 }}>Type & Reason</th>
-                                    <th style={{ padding: '12px 16px', color: '#475569', fontWeight: 700 }}>Priority</th>
+                                    <th style={{ padding: '12px 16px', color: '#475569', fontWeight: 700 }}>Request</th>
                                     <th style={{ padding: '12px 16px', color: '#475569', fontWeight: 700 }}>Status</th>
+                                    <th style={{ padding: '12px 16px', color: '#475569', fontWeight: 700 }}>Next Action</th>
+                                    <th style={{ padding: '12px 16px', color: '#475569', fontWeight: 700 }}>Priority & Date</th>
                                     <th style={{ padding: '12px 16px', textAlign: 'right', color: '#475569', fontWeight: 700 }}>Action</th>
                                 </tr>
                             </thead>
                             <tbody>
-                                {myRequests.slice(0, 5).map(r => {
+                                {myRequests.slice(0, 8).map(r => {
                                     const pill = getStatusPill(r.status);
+                                    const next = getNextAction(r.status, r);
+                                    const isAllocated = r.status === 'ALLOCATED';
+
                                     return (
                                         <tr key={r.id} style={{ borderBottom: '1px solid #F1F5F9' }}>
-                                            <td style={{ padding: '12px 16px', fontWeight: 700, color: '#0B7F72', cursor: 'pointer' }} onClick={() => setTimelineRequestId(r.id)}>
-                                                {r.requestNumber || `REQ-${r.id}`}
-                                            </td>
-                                            <td style={{ padding: '12px 16px', fontWeight: 600 }}>{r.category}</td>
-                                            <td style={{ padding: '12px 16px', color: '#475569' }}>
-                                                {r.requestType?.replace(/_/g, ' ')} • {r.reason?.replace(/_/g, ' ')}
-                                            </td>
                                             <td style={{ padding: '12px 16px' }}>
-                                                <span style={{ fontSize: '11px', fontWeight: 700, padding: '2px 7px', borderRadius: '4px', background: r.priority === 'URGENT' ? '#FEE2E2' : '#F1F5F9', color: r.priority === 'URGENT' ? '#B91C1C' : '#475569' }}>
-                                                    {r.priority}
-                                                </span>
+                                                <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                                                    <i className={`bi ${getIconForCategory(r.category)} text-primary`} style={{ fontSize: '16px' }} />
+                                                    <div>
+                                                        <div style={{ fontWeight: 700, color: '#0F172A' }}>{r.category}</div>
+                                                        <div style={{ fontSize: '11px', color: '#64748B' }}>
+                                                            <span 
+                                                                style={{ color: '#0B7F72', fontWeight: 600, cursor: 'pointer', textDecoration: 'underline' }} 
+                                                                onClick={() => setTimelineRequestId(r.id)}
+                                                            >
+                                                                {r.requestNumber || `REQ-${r.id}`}
+                                                            </span> • {r.requestType?.replace(/_/g, ' ')}
+                                                        </div>
+                                                    </div>
+                                                </div>
                                             </td>
+
                                             <td style={{ padding: '12px 16px' }}>
-                                                <span style={{ fontSize: '11.5px', fontWeight: 700, padding: '3px 10px', borderRadius: '20px', background: pill.bg, color: pill.color }}>
+                                                <span style={{ fontSize: '11.5px', fontWeight: 700, padding: '3px 10px', borderRadius: '20px', background: pill.bg, color: pill.color, display: 'inline-flex', alignItems: 'center', gap: '5px' }}>
+                                                    <span style={{ width: '6px', height: '6px', borderRadius: '50%', background: 'currentColor' }} />
                                                     {pill.label}
                                                 </span>
                                             </td>
+
+                                            <td style={{ padding: '12px 16px' }}>
+                                                <div style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', padding: '4px 10px', borderRadius: '6px', background: next.bg, color: next.color, fontSize: '12px', fontWeight: 600 }}>
+                                                    <i className={`bi ${next.icon}`} />
+                                                    <span>{next.text}</span>
+                                                </div>
+                                                <div style={{ fontSize: '11px', color: '#64748B', marginTop: '2px', paddingLeft: '2px' }}>
+                                                    {next.sub}
+                                                </div>
+                                            </td>
+
+                                            <td style={{ padding: '12px 16px' }}>
+                                                <div style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
+                                                    <span style={{ fontSize: '11px', fontWeight: 700, padding: '1px 6px', borderRadius: '4px', background: r.priority === 'URGENT' ? '#FEE2E2' : '#F1F5F9', color: r.priority === 'URGENT' ? '#B91C1C' : '#475569', width: 'fit-content' }}>
+                                                        {r.priority}
+                                                    </span>
+                                                    <span style={{ fontSize: '11px', color: '#94A3B8' }}>
+                                                        {r.requiredByDate ? formatDate(r.requiredByDate) : 'Standard'}
+                                                    </span>
+                                                </div>
+                                            </td>
+
                                             <td style={{ padding: '12px 16px', textAlign: 'right' }}>
-                                                <button
-                                                    onClick={() => setTimelineRequestId(r.id)}
-                                                    style={{ padding: '4px 10px', borderRadius: '6px', border: '1px solid #E2E8F0', background: '#FFFFFF', color: '#334155', fontSize: '12px', fontWeight: 600, cursor: 'pointer' }}
-                                                >
-                                                    <i className="bi bi-clock-history me-1" /> View Timeline
-                                                </button>
+                                                <div style={{ display: 'flex', gap: '6px', justifyContent: 'flex-end', alignItems: 'center' }}>
+                                                    {isAllocated && (
+                                                        <button
+                                                            onClick={() => handleRequestAcknowledge(r.id)}
+                                                            style={{
+                                                                padding: '5px 12px',
+                                                                borderRadius: '6px',
+                                                                background: '#0B7F72',
+                                                                color: '#FFFFFF',
+                                                                border: 'none',
+                                                                fontSize: '12px',
+                                                                fontWeight: 700,
+                                                                cursor: 'pointer',
+                                                                display: 'inline-flex',
+                                                                alignItems: 'center',
+                                                                gap: '4px',
+                                                                boxShadow: '0 2px 6px rgba(11, 127, 114, 0.25)'
+                                                            }}
+                                                        >
+                                                            <i className="bi bi-check2" /> Confirm Receipt
+                                                        </button>
+                                                    )}
+                                                    <button
+                                                        onClick={() => setTimelineRequestId(r.id)}
+                                                        style={{ padding: '5px 10px', borderRadius: '6px', border: '1px solid #E2E8F0', background: '#FFFFFF', color: '#334155', fontSize: '12px', fontWeight: 600, cursor: 'pointer' }}
+                                                    >
+                                                        <i className="bi bi-clock-history me-1" /> Details
+                                                    </button>
+                                                </div>
                                             </td>
                                         </tr>
                                     );

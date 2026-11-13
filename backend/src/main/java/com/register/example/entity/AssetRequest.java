@@ -41,6 +41,15 @@ public class AssetRequest extends BaseEntity {
     @Column(name = "reporting_manager_name", length = 150)
     private String reportingManagerName;
 
+    @Column(name = "created_by_user_id", length = 50)
+    private String createdByUserId;
+
+    @Column(name = "created_by_user_name", length = 150)
+    private String createdByUserName;
+
+    @Column(name = "is_on_behalf_of")
+    private Boolean isOnBehalfOf = false;
+
     // Request type: NEW_ALLOCATION, REPLACEMENT, ADDITIONAL_ASSET, TEMPORARY_ALLOCATION
     @Column(name = "request_type", nullable = false, length = 50)
     private String requestType = "NEW_ALLOCATION";
@@ -463,5 +472,29 @@ public class AssetRequest extends BaseEntity {
 
     public void setRequestedDate(LocalDateTime requestedDate) {
         this.requestedDate = requestedDate;
+    }
+
+    public String getCreatedByUserId() {
+        return createdByUserId;
+    }
+
+    public void setCreatedByUserId(String createdByUserId) {
+        this.createdByUserId = createdByUserId;
+    }
+
+    public String getCreatedByUserName() {
+        return createdByUserName;
+    }
+
+    public void setCreatedByUserName(String createdByUserName) {
+        this.createdByUserName = createdByUserName;
+    }
+
+    public Boolean getIsOnBehalfOf() {
+        return isOnBehalfOf != null ? isOnBehalfOf : false;
+    }
+
+    public void setIsOnBehalfOf(Boolean isOnBehalfOf) {
+        this.isOnBehalfOf = isOnBehalfOf;
     }
 }

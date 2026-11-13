@@ -82,19 +82,33 @@ public class AssetRequestService {
         String previousStatus = request.getId() != null ? 
                 requestRepository.findById(request.getId()).map(AssetRequest::getStatus).orElse("NEW") : "NEW";
 
-        request.setStatus("PENDING_MANAGER_APPROVAL");
+        // Configurable Approval Routing (Image 2 & 4):
+        // Accessories / Software can bypass manager review directly to IT
+        boolean isLowCostAccessory = "Accessories".equalsIgnoreCase(request.getCategory()) || 
+                                     "Software/License".equalsIgnoreCase(request.getCategory()) ||
+                                     "Peripherals".equalsIgnoreCase(request.getCategory());
+
+        String initialStatus = isLowCostAccessory ? "PENDING_IT_ADMIN_REVIEW" : "PENDING_MANAGER_APPROVAL";
+        request.setStatus(initialStatus);
+
         if (tenantId != null && !tenantId.isBlank()) {
             request.setTenantId(tenantId);
         }
 
         AssetRequest saved = requestRepository.save(request);
-        recordAudit(saved.getId(), previousStatus, "PENDING_MANAGER_APPROVAL", "SUBMIT", employeeId, saved.getEmployeeName(), "EMPLOYEE", "Submitted request for manager approval");
 
-        // Notify manager
-        if (saved.getReportingManagerId() != null) {
+        String auditMsg = isLowCostAccessory ? 
+            "Submitted request (Fast-track route: Accessories routed directly to IT/Admin review)" : 
+            "Submitted request for manager approval";
+
+        recordAudit(saved.getId(), previousStatus, initialStatus, "SUBMIT", employeeId, saved.getEmployeeName(), 
+            Boolean.TRUE.equals(saved.getIsOnBehalfOf()) ? "HR_PROXY" : "EMPLOYEE", auditMsg);
+
+        // Notify manager if standard approval
+        if (!isLowCostAccessory && saved.getReportingManagerId() != null) {
             notificationService.sendWorkflowNotification(
                 saved.getReportingManagerId(),
-                "New asset request " + saved.getRequestNumber() + " submitted by " + saved.getEmployeeName()
+                "New asset request " + saved.getRequestNumber() + " submitted for " + saved.getEmployeeName()
             );
         }
 
@@ -482,9 +496,19 @@ public class AssetRequestService {
         });
     }
 
-    private void populateEmployeeDetails(AssetRequest request, String employeeId, String tenantId) {
-        request.setEmployeeId(employeeId);
-        employeeRepository.findByEmployeeId(employeeId).ifPresent(emp -> {
+    private void populateEmployeeDetails(AssetRequest request, String actorId, String tenantId) {
+        String targetEmpId = (request.getEmployeeId() != null && !request.getEmployeeId().isBlank()) ? 
+                request.getEmployeeId() : actorId;
+
+        if (!targetEmpId.equalsIgnoreCase(actorId)) {
+            request.setIsOnBehalfOf(true);
+            request.setCreatedByUserId(actorId);
+        } else {
+            request.setCreatedByUserId(actorId);
+        }
+
+        request.setEmployeeId(targetEmpId);
+        employeeRepository.findByEmployeeId(targetEmpId).ifPresent(emp -> {
             if (request.getEmployeeName() == null || request.getEmployeeName().isBlank()) {
                 String full = (emp.getFirstName() != null ? emp.getFirstName() : "") + 
                              (emp.getLastName() != null ? " " + emp.getLastName() : "");
