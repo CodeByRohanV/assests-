@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useLocation, useNavigate, Link } from 'react-router-dom';
 import { 
   FiHome, 
@@ -11,7 +11,9 @@ import {
   FiBarChart2, 
   FiSettings, 
   FiLogOut,
-  FiCheckSquare
+  FiCheckSquare,
+  FiChevronRight,
+  FiLayers
 } from 'react-icons/fi';
 import { getTenantSubdomain } from '../utils/tenant';
 import { clearSSOToken } from '../auth/SSOHandler';
@@ -27,9 +29,9 @@ const NAV_ITEMS = [
     label: 'Requests', 
     icon: FiClipboard,
     subItems: [
-      { id: 'my-requests', path: '/requests?tab=my', label: 'My Requests', tabKey: 'my' },
-      { id: 'team-requests', path: '/requests?tab=team', label: 'Team Requests', tabKey: 'team', badge: '2' },
-      { id: 'all-requests', path: '/requests?tab=all', label: 'All Requests', tabKey: 'all', badge: 'Admin' },
+      { id: 'my-requests', path: '/requests?tab=my', label: 'My Requests', tabKey: 'my', icon: FiUser },
+      { id: 'team-requests', path: '/requests?tab=team', label: 'Team Requests', tabKey: 'team', badge: '2', icon: FiUsers },
+      { id: 'all-requests', path: '/requests?tab=all', label: 'All Requests', tabKey: 'all', badge: 'Admin', icon: FiLayers },
     ]
   },
   { id: 'assets', path: '/assets', label: 'All Assets', icon: FiBox },
@@ -43,6 +45,20 @@ const NAV_ITEMS = [
 const AssetLayout = ({ children }) => {
   const location = useLocation();
   const navigate = useNavigate();
+  
+  const [hoveredNavId, setHoveredNavId] = useState(null);
+  const hoverTimeoutRef = useRef(null);
+
+  const handleMouseEnterNav = (id) => {
+    if (hoverTimeoutRef.current) clearTimeout(hoverTimeoutRef.current);
+    setHoveredNavId(id);
+  };
+
+  const handleMouseLeaveNav = () => {
+    hoverTimeoutRef.current = setTimeout(() => {
+      setHoveredNavId(null);
+    }, 180);
+  };
   
   const [userName, setUserName] = useState('Admin User');
   const [empId, setEmpId] = useState('EMP001');
@@ -88,18 +104,35 @@ const AssetLayout = ({ children }) => {
             const isRequestsActive = currentPath.startsWith('/requests');
 
             if (item.subItems) {
+              const Icon = item.icon;
+              const isHovered = hoveredNavId === item.id;
+
               return (
-                <div key={item.id} className="asset-nav-group">
+                <div 
+                  key={item.id} 
+                  className={`asset-nav-group ${isHovered ? 'hovered' : ''}`}
+                  onMouseEnter={() => handleMouseEnterNav(item.id)}
+                  onMouseLeave={handleMouseLeaveNav}
+                >
                   <button
                     onClick={() => navigate(item.path)}
-                    className={`asset-nav-item ${isRequestsActive ? 'requests-active' : ''}`}
+                    className={`asset-nav-item ${isRequestsActive ? 'requests-active active' : ''}`}
                     id={`nav-${item.id}`}
                     title={item.label}
                   >
+                    {Icon && <Icon className="asset-nav-icon" />}
                     <span className="asset-nav-label" style={{ fontWeight: 600 }}>{item.label}</span>
+                    <FiChevronRight className="asset-nav-chevron" />
                   </button>
-                  <div className="asset-nav-sublist">
+
+                  {/* Floating Flyout Submenu on Hover matching user reference image */}
+                  <div 
+                    className={`asset-flyout-menu ${isHovered ? 'visible' : ''}`}
+                    onMouseEnter={() => handleMouseEnterNav(item.id)}
+                    onMouseLeave={handleMouseLeaveNav}
+                  >
                     {item.subItems.map((sub) => {
+                      const SubIcon = sub.icon;
                       const isSubActive =
                         isRequestsActive &&
                         ((sub.tabKey === 'my' && (currentTab === 'my' || currentPath === '/requests/my')) ||
@@ -109,11 +142,16 @@ const AssetLayout = ({ children }) => {
                       return (
                         <button
                           key={sub.id}
-                          onClick={() => navigate(sub.path)}
-                          className={`asset-nav-subitem ${isSubActive ? 'active' : ''}`}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setHoveredNavId(null);
+                            navigate(sub.path);
+                          }}
+                          className={`asset-flyout-item ${isSubActive ? 'active' : ''}`}
                           title={sub.label}
                         >
-                          <span className="asset-subitem-label">{sub.label}</span>
+                          {SubIcon && <SubIcon className="asset-flyout-icon" />}
+                          <span className="asset-flyout-label">{sub.label}</span>
                           {sub.badge && (
                             <span className={`asset-subitem-badge ${sub.badge === 'Admin' ? 'admin' : ''}`}>
                               {sub.badge}
@@ -127,6 +165,7 @@ const AssetLayout = ({ children }) => {
               );
             }
 
+            const ItemIcon = item.icon;
             return (
               <button
                 key={item.id}
@@ -135,6 +174,7 @@ const AssetLayout = ({ children }) => {
                 id={`nav-${item.id}`}
                 title={item.label}
               >
+                {ItemIcon && <ItemIcon className="asset-nav-icon" />}
                 <span className="asset-nav-label">{item.label}</span>
               </button>
             );

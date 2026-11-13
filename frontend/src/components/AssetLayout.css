@@ -54,7 +54,7 @@ html, body, #root {
   left: 0;
   z-index: 100;
   box-shadow: 2px 0 8px rgba(0, 0, 0, 0.02);
-  overflow: hidden;
+  overflow: visible;
 }
 
 /* Compact Brand Header */
@@ -118,7 +118,7 @@ html, body, #root {
   flex: 1;
   min-height: 0;
   padding: 12px 10px;
-  overflow-y: auto;
+  overflow: visible;
   scrollbar-width: none;
   -ms-overflow-style: none;
   display: flex;
@@ -176,6 +176,7 @@ html, body, #root {
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
+  margin-right: 8px;
 }
 
 .asset-nav-label {
@@ -183,6 +184,20 @@ html, body, #root {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+.asset-nav-chevron {
+  font-size: 14px;
+  color: #94A3B8;
+  margin-left: auto;
+  transition: transform 0.15s ease, color 0.15s ease;
+  flex-shrink: 0;
+}
+
+.asset-nav-group:hover .asset-nav-chevron,
+.asset-nav-group.hovered .asset-nav-chevron {
+  color: #0B7F72;
+  transform: translateX(2px);
 }
 
 .active-indicator {
@@ -194,58 +209,102 @@ html, body, #root {
   background: var(--primary);
 }
 
-/* Requests Nested Submenu (COO Reference Image) */
+/* Floating Submodule Flyout Card (Matching User Reference Image) */
 .asset-nav-group {
+  position: relative;
   display: flex;
   flex-direction: column;
 }
 
-.asset-nav-sublist {
-  display: flex;
+.asset-flyout-menu {
+  position: absolute;
+  top: 0;
+  left: calc(100% + 8px);
+  background: #FFFFFF;
+  border: 1px solid #E2E8F0;
+  border-radius: 12px;
+  box-shadow: 0 10px 25px -5px rgba(15, 23, 42, 0.12), 0 8px 10px -6px rgba(15, 23, 42, 0.06);
+  padding: 6px;
+  min-width: 200px;
+  z-index: 9999;
+  display: none;
   flex-direction: column;
-  padding-left: 10px;
-  margin-left: 14px;
-  border-left: 1px solid #E2E8F0;
   gap: 3px;
-  margin-top: 4px;
-  margin-bottom: 6px;
+  box-sizing: border-box;
 }
 
-.asset-nav-subitem {
-  background: transparent;
-  border: none;
-  text-align: left;
-  padding: 7px 12px;
-  border-radius: 8px;
-  font-size: 13px;
-  font-weight: 500;
-  color: #334155;
-  cursor: pointer;
-  transition: all 0.15s ease;
-  white-space: nowrap;
+/* Invisible hover bridge to eliminate gap flickering when cursor travels to popover */
+.asset-flyout-menu::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: -12px;
+  width: 12px;
+}
+
+.asset-nav-group:hover .asset-flyout-menu,
+.asset-flyout-menu.visible {
+  display: flex;
+  animation: assetFlyoutIn 0.16s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@keyframes assetFlyoutIn {
+  from {
+    opacity: 0;
+    transform: translateX(-4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+.asset-flyout-item {
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  gap: 10px;
   width: 100%;
+  padding: 9px 12px;
+  border-radius: 8px;
+  background: transparent;
+  border: none;
+  color: #334155;
+  font-size: 13.5px;
+  font-weight: 500;
+  cursor: pointer;
+  text-align: left;
+  transition: all 0.12s ease;
   font-family: inherit;
   box-sizing: border-box;
 }
 
-.asset-nav-subitem:hover {
-  background: #F1F5F9;
+.asset-flyout-item:hover {
+  background: #F8FAFC;
   color: #0F172A;
 }
 
-.asset-nav-subitem.active {
-  color: #0F172A;
-  font-weight: 700;
-  background: #F1F5F9;
+.asset-flyout-item.active {
+  background: #E8F5F2;
+  color: #0B7F72;
+  font-weight: 600;
 }
 
-.asset-nav-subitem.active .asset-subitem-badge {
-  background: #FFFFFF;
-  border: 1px solid #E2E8F0;
-  color: #334155;
+.asset-flyout-icon {
+  font-size: 16px;
+  color: #64748B;
+  flex-shrink: 0;
+  transition: color 0.12s ease;
+}
+
+.asset-flyout-item:hover .asset-flyout-icon,
+.asset-flyout-item.active .asset-flyout-icon {
+  color: #0B7F72;
+}
+
+.asset-flyout-label {
+  flex: 1;
+  white-space: nowrap;
 }
 
 .asset-subitem-badge {
@@ -256,14 +315,18 @@ html, body, #root {
   padding: 1px 7px;
   border-radius: 9999px;
   line-height: 1.4;
+  margin-left: auto;
 }
 
 .asset-subitem-badge.admin {
-  border-radius: 6px;
+  background: #FEF3C7;
+  color: #92400E;
   font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  border-radius: 6px;
   padding: 1px 6px;
-  background: #F1F5F9;
-  border: 1px solid #E2E8F0;
+  border: 1px solid #FDE68A;
 }
 
 /* Compact Sidebar Footer - Strictly for User Info */
