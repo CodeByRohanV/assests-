@@ -59,10 +59,10 @@ html, body, #root {
 
 /* Compact Brand Header */
 .asset-sidebar-brand {
-  height: 48px;
+  height: 56px;
   display: flex;
   align-items: center;
-  padding: 0 16px;
+  padding: 0 20px;
   border-bottom: 1px solid var(--border-subtle);
   flex-shrink: 0;
 }
@@ -76,17 +76,18 @@ html, body, #root {
 }
 
 .asset-brand-icon {
-  width: 28px;
-  height: 28px;
+  width: 32px;
+  height: 32px;
   background: #0B7F72;
-  border-radius: 8px;
+  border-radius: 9px;
   display: flex;
   align-items: center;
   justify-content: center;
   color: #FFFFFF;
-  font-size: 16px;
+  font-size: 18px;
   font-weight: 800;
   flex-shrink: 0;
+  box-shadow: 0 2px 6px rgba(11, 127, 114, 0.25);
 }
 
 .asset-brand-text {
@@ -96,7 +97,7 @@ html, body, #root {
 }
 
 .asset-brand-title {
-  font-size: 14.5px;
+  font-size: 15px;
   font-weight: 800;
   letter-spacing: -0.3px;
   line-height: 1.1;
@@ -104,7 +105,7 @@ html, body, #root {
 }
 
 .asset-brand-subtitle {
-  font-size: 10.5px;
+  font-size: 11px;
   font-weight: 500;
   color: #64748B;
   margin-top: 1px;
@@ -112,27 +113,27 @@ html, body, #root {
   white-space: nowrap;
 }
 
-/* Menu Navigation - Compact, No Scrollbars */
+/* Menu Navigation */
 .asset-sidebar-menu {
   flex: 1;
   min-height: 0;
-  padding: 6px 8px;
-  overflow-y: hidden;
+  padding: 12px 10px;
+  overflow-y: auto;
   display: flex;
   flex-direction: column;
-  gap: 1px;
+  gap: 3px;
 }
 
 .asset-nav-item {
   display: flex;
   align-items: center;
-  padding: 5px 10px;
-  border-radius: 6px;
+  padding: 8px 10px;
+  border-radius: 8px;
   color: var(--text-secondary);
   background: transparent;
   border: 1px solid transparent;
   text-decoration: none;
-  font-size: 13px;
+  font-size: 13.5px;
   font-weight: 500;
   cursor: pointer;
   width: 100%;
@@ -161,8 +162,8 @@ html, body, #root {
 }
 
 .asset-nav-icon {
-  font-size: 14px;
-  width: 16px;
+  font-size: 15px;
+  width: 18px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -194,19 +195,19 @@ html, body, #root {
 .asset-nav-sublist {
   display: flex;
   flex-direction: column;
-  padding-left: 10px;
-  gap: 1px;
-  margin-top: 1px;
-  margin-bottom: 2px;
+  padding-left: 12px;
+  gap: 3px;
+  margin-top: 4px;
+  margin-bottom: 6px;
 }
 
 .asset-nav-subitem {
   background: transparent;
   border: none;
   text-align: left;
-  padding: 4px 10px;
-  border-radius: 6px;
-  font-size: 12.5px;
+  padding: 7px 12px;
+  border-radius: 8px;
+  font-size: 13px;
   font-weight: 500;
   color: #334155;
   cursor: pointer;

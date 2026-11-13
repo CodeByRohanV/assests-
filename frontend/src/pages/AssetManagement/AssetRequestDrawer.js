@@ -69,7 +69,6 @@ const AssetRequestDrawer = ({ isOpen, onClose, onSuccess, initialDraft = null })
   const [existingAssetId, setExistingAssetId] = useState('');
 
   const [submitting, setSubmitting] = useState(false);
-  const [savingDraft, setSavingDraft] = useState(false);
 
   // Load employee directory for On-Behalf-Of
   useEffect(() => {
@@ -133,37 +132,28 @@ const AssetRequestDrawer = ({ isOpen, onClose, onSuccess, initialDraft = null })
 
   if (!isOpen) return null;
 
-  // Exact COO Button Action: "Copy sample request"
-  const handleCopySampleRequest = () => {
-    const d = new Date();
-    d.setDate(d.getDate() + 3);
-    const formattedDate = d.toISOString().split('T')[0];
-
-    setRequestType('NEW_ALLOCATION');
-    setCategory('Laptop');
-    setReason('NEW_JOINER');
-    setRequiredByDate(formattedDate);
-    setPriority('NORMAL');
-    setPreferredSpecs('16 GB RAM, 512 GB SSD, Windows laptop');
-    setComments('Standard developer workstation onboarding setup.');
-    showToast('Sample request copied into form!');
-  };
-
   const isReplacementOrUpgrade =
     requestType === 'REPLACEMENT' ||
     reason === 'DAMAGED_FAULTY' ||
     reason === 'UPGRADE';
 
-  const handleSubmit = async (asDraft = false) => {
-    if (!asDraft) {
-      if (!category) {
-        showToast('Please select an asset category.');
-        return;
-      }
-      if (!reason) {
-        showToast('Please select a reason for the request.');
-        return;
-      }
+  const handleSubmit = async () => {
+    if (!category) {
+      showToast('Please select an asset category.');
+      return;
+    }
+    if (!reason) {
+      showToast('Please select a reason for the request.');
+      return;
+    }
+
+    const isUrgent = priority === 'URGENT';
+    const isUpgrade = reason === 'UPGRADE';
+    const isAdditional = requestType === 'ADDITIONAL_ASSET';
+    const isOther = reason === 'OTHER';
+    if ((isUrgent || isUpgrade || isAdditional || isOther) && !comments.trim() && !preferredSpecs.trim()) {
+      showToast('Please provide comments or business justification for this request.');
+      return;
     }
 
     const specsJson = JSON.stringify({
@@ -173,14 +163,14 @@ const AssetRequestDrawer = ({ isOpen, onClose, onSuccess, initialDraft = null })
 
     const payload = {
       id: initialDraft?.id,
-      employeeId: targetEmp.employeeId,
-      employeeName: targetEmp.employeeName,
+      employeeId: targetEmp.employeeId || currentEmpId,
+      employeeName: targetEmp.employeeName || currentEmpName,
       department: targetEmp.department || 'Engineering',
       designation: targetEmp.designation || 'Specialist',
       workLocation: targetEmp.workLocation || 'Bangalore HQ',
       reportingManagerId: targetEmp.reportingManagerId || 'MGR001',
       reportingManagerName: targetEmp.reportingManagerName || 'Sunil Rao',
-      isOnBehalfOf: targetEmp.employeeId !== currentEmpId,
+      isOnBehalfOf: (targetEmp.employeeId || currentEmpId) !== currentEmpId,
       createdByUserId: currentEmpId,
       createdByUserName: currentEmpName,
       requestType,
@@ -189,20 +179,15 @@ const AssetRequestDrawer = ({ isOpen, onClose, onSuccess, initialDraft = null })
       requiredByDate: requiredByDate || null,
       priority,
       existingAssetId: existingAssetId ? Number(existingAssetId) : null,
-      businessJustification: comments.trim() || preferredSpecs.trim() || 'Asset request',
+      businessJustification: comments.trim() || preferredSpecs.trim() || `${requestType.replace(/_/g, ' ')} - ${category}`,
       preferredSpecifications: specsJson,
     };
 
     try {
-      if (asDraft) {
-        setSavingDraft(true);
-        await api.post('/assets/requests/draft', payload);
-        showToast('Request draft saved successfully.');
-      } else {
-        setSubmitting(true);
-        const res = await api.post('/assets/requests', payload);
-        showToast(`Request ${res.data?.requestNumber || ''} submitted successfully!`);
-      }
+      setSubmitting(true);
+      const res = await api.post('/assets/requests', payload);
+      const reqNum = res.data?.requestNumber || '';
+      showToast(`Request ${reqNum} submitted successfully!`);
       onClose();
       if (onSuccess) onSuccess();
     } catch (err) {
@@ -210,7 +195,6 @@ const AssetRequestDrawer = ({ isOpen, onClose, onSuccess, initialDraft = null })
       showToast(msg);
     } finally {
       setSubmitting(false);
-      setSavingDraft(false);
     }
   };
 
@@ -443,48 +427,24 @@ const AssetRequestDrawer = ({ isOpen, onClose, onSuccess, initialDraft = null })
             </div>
           )}
 
-          {/* COO Image 2 Solid Black Button: "Copy sample request" */}
-          <button
-            type="button"
-            className="ard-copy-sample-btn"
-            onClick={handleCopySampleRequest}
-          >
-            Copy sample request
-          </button>
-
-          {/* COO Concept Disclaimer Text */}
-          <p className="ard-concept-text">
-            This is an interactive form concept to demonstrate the proposed fields. It does not submit a request to your Scaloz system.
-          </p>
-
-          {/* Real Portal Submission Controls */}
+          {/* Form Action Controls */}
           <div className="ard-action-row">
             <button
               type="button"
               className="ard-btn-cancel"
               onClick={onClose}
-              disabled={submitting || savingDraft}
+              disabled={submitting}
             >
               Cancel
             </button>
-            <div style={{ display: 'flex', gap: '8px' }}>
-              <button
-                type="button"
-                className="ard-btn-draft"
-                onClick={() => handleSubmit(true)}
-                disabled={submitting || savingDraft}
-              >
-                {savingDraft ? 'Saving...' : 'Save Draft'}
-              </button>
-              <button
-                type="button"
-                className="ard-btn-submit"
-                onClick={() => handleSubmit(false)}
-                disabled={submitting || savingDraft}
-              >
-                {submitting ? 'Submitting...' : 'Submit Request'}
-              </button>
-            </div>
+            <button
+              type="button"
+              className="ard-btn-submit"
+              onClick={handleSubmit}
+              disabled={submitting}
+            >
+              {submitting ? 'Submitting...' : 'Submit Request'}
+            </button>
           </div>
         </div>
       </div>
