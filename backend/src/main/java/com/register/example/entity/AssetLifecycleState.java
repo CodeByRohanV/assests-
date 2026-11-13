@@ -1,0 +1,24 @@
+package com.register.example.entity;
+
+public enum AssetLifecycleState {
+    REQUESTED,
+    PENDING_APPROVAL,
+    APPROVED,
+    IN_PROCUREMENT,
+    RECEIVED,
+    IN_INVENTORY,
+    ALLOCATED,
+    PENDING_ACCEPTANCE,
+    ACCEPTED,
+    IN_MAINTENANCE,
+    UNDER_MAINTENANCE,
+    IN_TRANSFER,
+    RETURNED,
+    IN_AUDIT,
+    DISPOSED,
+    ARCHIVED,
+    IN_STOCK,
+    INSTOCK,
+    AVAILABLE,
+    ASSIGNED
+}

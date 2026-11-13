@@ -1,0 +1,38 @@
+version: '3.8'
+
+services:
+  asset-db:
+    image: mysql:8.0
+    container_name: scaloz-asset-db
+    restart: always
+    environment:
+      MYSQL_ROOT_PASSWORD: root
+      MYSQL_DATABASE: scaloz_assets
+    ports:
+      - "3306:3306"
+    volumes:
+      - asset_db_data:/var/lib/mysql
+      - ./db/schema.sql:/docker-entrypoint-initdb.d/01-schema.sql
+      - ./db/data.sql:/docker-entrypoint-initdb.d/02-data.sql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-u", "root", "-proot"]
+      timeout: 10s
+      retries: 5
+
+  asset-backend:
+    build: .
+    container_name: scaloz-asset-backend
+    restart: always
+    depends_on:
+      asset-db:
+        condition: service_healthy
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:mysql://asset-db:3306/scaloz_assets?createDatabaseIfNotExist=true&useUnicode=true&characterEncoding=UTF-8&serverTimezone=Asia/Kolkata
+      SPRING_DATASOURCE_USERNAME: root
+      SPRING_DATASOURCE_PASSWORD: root
+      SERVER_PORT: 8082
+    ports:
+      - "8082:8082"
+
+volumes:
+  asset_db_data:

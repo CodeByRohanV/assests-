@@ -1,0 +1,588 @@
+/* OnBoarding Page Styles */
+
+/* Base container styles */
+.onboarding-container {
+    display: flex;
+    height: 100vh;
+    overflow: hidden;
+}
+
+/* Phone input container styling */
+.onboarding-phone-input-container {
+    width: 100% !important;
+}
+
+.onboarding-phone-input-container .form-control {
+    width: 100% !important;
+    height: 42px !important;
+    border-radius: 8px !important;
+    font-size: 15px !important;
+    font-family: inherit !important;
+    color: #1F2937 !important;
+    background-color: #ffffff !important;
+    border: 1px solid #cbd5e1 !important;
+    padding-left: 48px !important;
+    transition: border-color 0.3s ease !important;
+    box-shadow: none !important;
+    box-sizing: border-box !important;
+}
+
+.onboarding-phone-input-container .form-control:focus {
+    border-color: #00B3A4 !important;
+    outline: none !important;
+}
+
+.onboarding-phone-input-container .flag-dropdown {
+    border-radius: 8px 0 0 8px !important;
+    border: 1px solid #cbd5e1 !important;
+    border-right: none !important;
+    background-color: #ffffff !important;
+    transition: all 0.2s ease !important;
+}
+
+.onboarding-phone-input-container .flag-dropdown.open {
+    border-color: #00B3A4 !important;
+    background-color: #ffffff !important;
+}
+
+.onboarding-phone-input-container .country-list {
+    border-radius: 8px !important;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12) !important;
+    border: 1px solid #e2e8f0 !important;
+    z-index: 1050 !important;
+    max-height: 220px !important;
+}
+
+.onboarding-phone-input-container .country-list .country.highlight {
+    background-color: #f0fdfa !important;
+}
+
+.onboarding-content {
+    flex: 1;
+    padding: 20px;
+    overflow-y: auto;
+    background-color: #f9fafb;
+}
+
+.onboarding-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 20px;
+}
+
+.onboarding-title {
+    font-size: 1.8rem;
+    font-weight: 700;
+    color: #1e293b;
+}
+
+.tab-buttons {
+    display: flex;
+    gap: 10px;
+}
+
+.tab-button {
+    padding: 10px 20px;
+    border: none;
+    border-radius: 8px;
+    background-color: #e2e8f0;
+    color: #475569;
+    font-weight: normal;
+    font-size: 15px;
+    cursor: pointer;
+    transition: all 0.3s ease;
+}
+
+.tab-button.active {
+    background: #0B3D91;
+    color: white;
+}
+
+.tab-button:hover {
+    background-color: #cbd5e1;
+}
+
+.tab-button.active:hover {
+    background: linear-gradient(135deg, #0d9488 0%, #0f766e 100%);
+}
+
+/* Form styles */
+.onboarding-form {
+    background: white;
+    padding: 30px;
+    border-radius: 8px;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.05);
+}
+
+.form-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 20px;
+}
+
+.form-field {
+    display: flex;
+    flex-direction: column;
+}
+
+.form-label {
+    font-weight: normal;
+    font-size: 15px;
+    color: #334155;
+    margin-bottom: 8px;
+}
+
+.form-input {
+    padding: 12px;
+    border: 2px solid #e2e8f0;
+    border-radius: 8px;
+    font-size: 15px;
+    transition: border-color 0.3s ease;
+}
+
+.form-input:focus {
+    outline: none;
+    border-color: #14b8a6;
+}
+
+.date-picker-wrapper {
+    width: 100%;
+}
+
+.date-picker-wrapper .react-datepicker-wrapper {
+    width: 100%;
+}
+
+/* Premium DatePicker Styles */
+.react-datepicker {
+    font-family: 'Outfit', 'Poppins', sans-serif !important;
+    border: none !important;
+    border-radius: 8px !important;
+    box-shadow: 0 25px 50px -12px rgba(20, 184, 166, 0.25) !important;
+    overflow: hidden !important;
+    background: white !important;
+}
+
+.custom-calendar-header {
+    margin: 0 !important;
+    padding: 0 !important;
+    background: white !important;
+    position: relative !important;
+}
+
+.calendar-header-banner {
+    background: #0B3D91 !important;
+    padding: 18px 15px !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: space-between !important;
+    color: white !important;
+}
+
+.header-main-content {
+    display: flex !important;
+    align-items: center !important;
+    gap: 12px !important;
+    flex: 1 !important;
+    justify-content: center !important;
+}
+
+.calendar-header-banner .header-icon {
+    font-size: 1.25rem !important;
+    opacity: 0.9 !important;
+}
+
+.header-text-group {
+    display: flex !important;
+    gap: 10px !important;
+    font-size: 15px !important;
+    font-weight: normal !important;
+    letter-spacing: 0.5px !important;
+    text-transform: uppercase !important;
+}
+
+.clickable-header-text {
+    cursor: pointer !important;
+    transition: all 0.2s ease !important;
+    padding: 2px 6px !important;
+    border-radius: 8px !important;
+}
+
+.clickable-header-text:hover {
+    background: rgba(255, 255, 255, 0.2) !important;
+}
+
+.header-nav-btn {
+    background: rgba(255, 255, 255, 0.2) !important;
+    color: white !important;
+    border: none !important;
+    width: 32px !important;
+    height: 32px !important;
+    border-radius: 8px !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    cursor: pointer !important;
+    font-size: 1.4rem !important;
+    transition: all 0.2s ease !important;
+    line-height: 1 !important;
+}
+
+.header-nav-btn:hover {
+    background: rgba(255, 255, 255, 0.35) !important;
+    transform: scale(1.05) !important;
+}
+
+.header-dropdown {
+    position: absolute !important;
+    top: 100% !important;
+    left: 50% !important;
+    transform: translateX(-50%) !important;
+    background: white !important;
+    border-radius: 8px !important;
+    box-shadow: 0 10px 25px rgba(0, 0, 0, 0.1) !important;
+    z-index: 100 !important;
+    padding: 8px !important;
+    border: 1px solid #f1f5f9 !important;
+    width: max-content !important;
+    margin-top: 10px !important;
+}
+
+.month-dropdown {
+    /* Positioned via transform and parent relative */
+}
+
+.year-dropdown {
+    /* Positioned via transform and parent relative */
+}
+
+.dropdown-scroll-pane {
+    max-height: 200px !important;
+    overflow-y: auto !important;
+}
+
+.dropdown-item {
+    padding: 8px 12px !important;
+    border-radius: 8px !important;
+    cursor: pointer !important;
+    font-size: 15px !important;
+    color: #475569 !important;
+    font-weight: normal !important;
+}
+
+.dropdown-item:hover {
+    background: #f0fdfa !important;
+    color: #14b8a6 !important;
+}
+
+.dropdown-item.active {
+    background: #14b8a6 !important;
+    color: white !important;
+}
+
+.react-datepicker__day-name {
+    color: #1e293b !important;
+    font-weight: normal !important;
+    width: 40px !important;
+    margin: 2px !important;
+    font-size: 15px !important;
+}
+
+.react-datepicker__day {
+    width: 40px !important;
+    line-height: 40px !important;
+    border-radius: 14px !important;
+    font-weight: normal !important;
+    font-size: 15px !important;
+    color: #334155 !important;
+    margin: 2px !important;
+    transition: all 0.2s ease !important;
+}
+
+.react-datepicker__day:hover {
+    background-color: #f0fdfa !important;
+    color: #14b8a6 !important;
+    transform: scale(1.1) !important;
+}
+
+.react-datepicker__day--today {
+    background-color: #99f6e4 !important;
+    color: #0d9488 !important;
+    border-radius: 14px !important;
+}
+
+.react-datepicker__day--selected {
+    background: #0B3D91 !important;
+    color: white !important;
+    box-shadow: 0 4px 12px rgba(20, 184, 166, 0.4) !important;
+}
+
+.react-datepicker__day--keyboard-selected {
+    background-color: #f0fdfa !important;
+    color: #14b8a6 !important;
+}
+
+.react-datepicker__header {
+    background: white !important;
+    border-bottom: 1px solid #f1f5f9 !important;
+    padding: 0 !important;
+}
+
+.react-datepicker__navigation {
+    display: none !important;
+}
+
+.react-datepicker__triangle {
+    display: none !important;
+}
+
+/* Mobile Responsive Styles */
+@media (max-width: 768px) {
+    .react-datepicker {
+        width: calc(100vw - 40px) !important;
+        max-width: 400px !important;
+    }
+
+    .react-datepicker__day {
+        width: 36px !important;
+        line-height: 36px !important;
+    }
+
+    .react-datepicker__day-name {
+        width: 36px !important;
+    }
+
+    /* Ensure header is fully visible on mobile */
+    .calendar-header-banner {
+        padding: 14px 10px !important;
+    }
+
+    .header-text-group {
+        font-size: 0.95rem !important;
+        gap: 8px !important;
+    }
+
+    .header-nav-btn {
+        width: 28px !important;
+        height: 28px !important;
+        font-size: 1.2rem !important;
+    }
+
+    .calendar-header-banner .header-icon {
+        font-size: 1rem !important;
+    }
+
+    .form-grid {
+        grid-template-columns: 1fr;
+    }
+
+    /* Bulk Entry File Upload Mobile Styles */
+    #file-input-container {
+        width: 100% !important;
+        max-width: 100% !important;
+        flex-direction: column !important;
+        min-height: auto !important;
+    }
+
+    #file-input-container>div:first-child {
+        width: 100% !important;
+        border-right: none !important;
+        border-bottom: 1.5px solid #99f6e4 !important;
+        border-radius: 8px 8px 0 0 !important;
+        padding: 12px 16px !important;
+        font-size: 15px !important;
+        height: auto !important;
+        min-height: 44px !important;
+    }
+
+    .file-name-display {
+        width: 100% !important;
+        padding: 12px 16px !important;
+        font-size: 15px !important;
+        height: auto !important;
+        min-height: 44px !important;
+        border-radius: 0 0 8px 8px !important;
+    }
+
+    /* Bulk Entry Submit Button Mobile */
+    div[style*="display: flex"][style*="alignItems: center"][style*="margin: 15px 0"] {
+        flex-direction: column !important;
+        gap: 12px !important;
+        width: 100% !important;
+    }
+
+    /* Bulk Entry Buttons Container Mobile */
+    button[style*="linear-gradient(135deg, #5eead4"] {
+        width: 100% !important;
+        margin-left: 0 !important;
+        padding: 14px 28px !important;
+        font-size: 0.95rem !important;
+        height: 48px !important;
+    }
+
+    /* Bulk Entry Download Button Mobile */
+    button[style*="border: 2px solid #14b8a6"] {
+        width: 100% !important;
+        padding: 12px 20px !important;
+        font-size: 0.85rem !important;
+    }
+
+    /* Bulk Entry Heading Mobile */
+    h3[style*="fontSize: '1.5rem'"] {
+        font-size: 1.2rem !important;
+    }
+
+    /* Bulk Entry Paragraph Text Mobile */
+    p[style*="fontSize: '0.9rem'"],
+    p[style*="fontSize: '0.85rem'"],
+    p[style*="fontSize: '0.75rem'"] {
+        font-size: 0.8rem !important;
+    }
+}
+
+/* Fix React Datepicker Popper Z-Index in portals / modals */
+.react-datepicker-popper {
+    z-index: 999999999 !important;
+}
+
+/* ── Onboarding Smart Calendar (Compact SaaS Level, No Double Lines, No Right-side Gap) ── */
+.onboarding-smart-calendar {
+    box-shadow: 0 10px 25px -4px rgba(15, 23, 42, 0.1), 0 4px 10px -2px rgba(15, 23, 42, 0.05) !important;
+    border: 1px solid #e2e8f0 !important;
+    border-radius: 12px !important;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif !important;
+    background: #ffffff !important;
+    padding: 10px 10px 12px 10px !important;
+    width: 242px !important;
+    box-sizing: border-box !important;
+    overflow: visible !important;
+}
+
+.onboarding-smart-calendar .react-datepicker__triangle {
+    display: none !important;
+}
+
+.onboarding-smart-calendar .react-datepicker__month-container {
+    width: 100% !important;
+    float: none !important;
+}
+
+.onboarding-smart-calendar .react-datepicker__header {
+    background: #ffffff !important;
+    border-bottom: none !important;
+    border: none !important;
+    padding: 0 !important;
+    text-align: center !important;
+}
+
+.onboarding-smart-calendar .react-datepicker__day-names {
+    display: flex !important;
+    justify-content: space-between !important;
+    align-items: center !important;
+    padding: 6px 0 2px 0 !important;
+    margin: 0 !important;
+    border: none !important;
+}
+
+.onboarding-smart-calendar .react-datepicker__week {
+    display: flex !important;
+    justify-content: space-between !important;
+    align-items: center !important;
+    margin: 0 !important;
+    padding: 1px 0 !important;
+}
+
+.onboarding-smart-calendar .react-datepicker__month {
+    margin: 0 !important;
+    padding: 0 !important;
+}
+
+.onboarding-smart-calendar .react-datepicker__day-name {
+    width: 28px !important;
+    height: 24px !important;
+    line-height: 24px !important;
+    margin: 0 !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    text-align: center !important;
+    box-sizing: border-box !important;
+    color: #64748b !important;
+    font-weight: 600 !important;
+    font-size: 11.5px !important;
+    text-transform: none !important;
+    letter-spacing: 0 !important;
+}
+
+.onboarding-smart-calendar .react-datepicker__day {
+    width: 28px !important;
+    height: 28px !important;
+    line-height: 28px !important;
+    margin: 0 !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    text-align: center !important;
+    box-sizing: border-box !important;
+    color: #1e293b !important;
+    font-weight: 500 !important;
+    font-size: 12.5px !important;
+    border-radius: 6px !important;
+    cursor: pointer !important;
+    transition: background-color 0.15s ease !important;
+    border: none !important;
+    outline: none !important;
+    transform: none !important;
+}
+
+.onboarding-smart-calendar .react-datepicker__day:hover:not(.onboarding-smart-calendar .react-datepicker__day--selected) {
+    background-color: #f1f5f9 !important;
+    color: #0f172a !important;
+    border-radius: 6px !important;
+    transform: none !important;
+}
+
+.onboarding-smart-calendar .react-datepicker__day--outside-month {
+    color: #cbd5e1 !important;
+    font-weight: 400 !important;
+    opacity: 1 !important;
+    background: transparent !important;
+}
+
+.onboarding-smart-calendar .react-datepicker__day--selected,
+.onboarding-smart-calendar .react-datepicker__day--keyboard-selected {
+    background: #009688 !important;
+    background-color: #009688 !important;
+    color: #ffffff !important;
+    font-weight: 700 !important;
+    border-radius: 6px !important;
+    box-shadow: 0 2px 6px rgba(0, 150, 136, 0.35) !important;
+    border: none !important;
+    transform: none !important;
+}
+
+.onboarding-smart-calendar .react-datepicker__day--selected:hover,
+.onboarding-smart-calendar .react-datepicker__day--keyboard-selected:hover {
+    background: #00897b !important;
+    background-color: #00897b !important;
+    color: #ffffff !important;
+    transform: none !important;
+}
+
+.onboarding-smart-calendar .react-datepicker__day.react-datepicker__day--today:not(.onboarding-smart-calendar .react-datepicker__day--selected):not(.onboarding-smart-calendar .react-datepicker__day--keyboard-selected),
+.onboarding-smart-calendar .react-datepicker__day--today:not(.onboarding-smart-calendar .react-datepicker__day--selected):not(.onboarding-smart-calendar .react-datepicker__day--keyboard-selected) {
+    color: #009688 !important;
+    font-weight: 700 !important;
+    background: transparent !important;
+    background-color: transparent !important;
+    border: 1px solid #009688 !important;
+    border-radius: 6px !important;
+    transform: none !important;
+}
+
+.onboarding-smart-calendar .react-datepicker__day--disabled {
+    color: #e2e8f0 !important;
+    cursor: not-allowed !important;
+    pointer-events: none !important;
+}

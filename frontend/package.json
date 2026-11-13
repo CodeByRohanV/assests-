@@ -1,0 +1,70 @@
+{
+  "name": "employee-login-portal",
+  "version": "0.1.0",
+  "private": true,
+  "dependencies": {
+    "@fortawesome/fontawesome-svg-core": "^6.7.2",
+    "@fortawesome/free-solid-svg-icons": "^6.7.2",
+    "@fortawesome/react-fontawesome": "^0.2.2",
+    "@testing-library/dom": "^10.4.0",
+    "@testing-library/jest-dom": "^6.6.3",
+    "@testing-library/react": "^16.3.0",
+    "@testing-library/user-event": "^13.5.0",
+    "axios": "^1.10.0",
+    "bootstrap": "^5.3.8",
+    "bootstrap-icons": "^1.13.1",
+    "dotenv-expand": "^5.1.0",
+    "html2canvas": "^1.4.1",
+    "jspdf": "^4.2.1",
+    "jspdf-autotable": "^5.0.7",
+    "jszip": "^3.10.1",
+    "jwt-decode": "^4.0.0",
+    "lucide-react": "^0.544.0",
+    "mammoth": "^1.9.0",
+    "pdfjs-dist": "^5.3.31",
+    "react": "^19.1.0",
+    "react-bootstrap": "^2.10.10",
+    "react-datepicker": "^8.7.0",
+    "react-dom": "^19.1.0",
+    "react-icons": "^5.5.0",
+    "react-pdf": "^10.0.1",
+    "react-phone-input-2": "^2.15.1",
+    "react-router-dom": "^7.6.3",
+    "react-scripts": "^5.0.1",
+    "react-select": "^5.10.2",
+    "recharts": "^3.2.1",
+    "web-vitals": "^2.1.4",
+    "xlsx": "^0.18.5",
+    "xlsx-js-style": "^1.2.0"
+  },
+  "scripts": {
+    "start": "react-scripts start",
+    "backend:dev": "mvn -f ../backend/pom.xml spring-boot:run",
+    "build": "react-scripts build",
+    "test": "react-scripts test",
+    "test:coverage": "react-scripts test --coverage --watchAll=false --passWithNoTests",
+    "eject": "react-scripts eject",
+    "sonar": "npx sonarqube-scanner"
+  },
+  "eslintConfig": {
+    "extends": [
+      "react-app",
+      "react-app/jest"
+    ]
+  },
+  "browserslist": {
+    "production": [
+      ">0.2%",
+      "not dead",
+      "not op_mini all"
+    ],
+    "development": [
+      "last 1 chrome version",
+      "last 1 firefox version",
+      "last 1 safari version"
+    ]
+  },
+  "devDependencies": {
+    "sonarqube-scanner": "^4.3.6"
+  }
+}

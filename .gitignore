@@ -1,0 +1,61 @@
+# ==========================================
+# Root .gitignore - Asset Inventory Portal
+# ==========================================
+
+# ── Frontend (React / Node) ──
+frontend/node_modules/
+frontend/build/
+frontend/.pnp
+frontend/.pnp.js
+frontend/coverage/
+frontend/npm-debug.log*
+frontend/yarn-debug.log*
+frontend/yarn-error.log*
+frontend/.env.local
+frontend/.env.development.local
+frontend/.env.test.local
+frontend/.env.production.local
+
+# Also ignore any accidental top-level node_modules or build
+node_modules/
+build/
+
+# ── Backend (Spring Boot / Maven / Java) ──
+backend/target/
+backend/*.class
+backend/*.jar
+backend/*.war
+backend/.mvn/timing.properties
+backend/mvnw
+backend/mvnw.cmd
+backend/.settings/
+backend/.project
+backend/.classpath
+
+# Also ignore any top-level target
+target/
+*.class
+
+# ── Database & Container Data ──
+mysql_data/
+asset_db_data/
+
+# ── Logs & Temporary Files ──
+*.log
+*.tmp
+*.bak
+
+# ── IDEs & Editors ──
+.idea/
+*.iml
+.vscode/
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.sw?
+
+# ── Operating System ──
+.DS_Store
+Thumbs.db
+desktop.ini

@@ -1,0 +1,363 @@
+/* ============================================================
+   MATERIAL DESIGN 3 DATE PICKER (ANCHORED DROPDOWN STYLE)
+   Matching Reference UI with Scaloz Teal Theme (#009688)
+   ============================================================ */
+
+.material-datepicker-wrapper {
+  position: relative;
+  width: 100%;
+}
+
+/* Trigger Input Field */
+.material-datepicker-trigger {
+  width: 100%;
+  height: 38px;
+  background: #ffffff;
+  border: 1px solid #cbd5e1;
+  border-radius: 6px;
+  padding: 0 12px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  cursor: pointer;
+  box-sizing: border-box;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+  user-select: none;
+}
+
+.material-datepicker-trigger:hover {
+  border-color: #94a3b8;
+}
+
+.material-datepicker-trigger.is-active,
+.material-datepicker-trigger:focus-within {
+  border-color: #009688;
+  box-shadow: 0 0 0 3px rgba(0, 150, 136, 0.15);
+}
+
+.material-datepicker-trigger-text {
+  flex: 1;
+  font-size: 13.5px;
+  color: #1e293b;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.material-datepicker-trigger-text.placeholder {
+  color: #94a3b8;
+}
+
+.material-datepicker-trigger-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #64748b;
+  flex-shrink: 0;
+  transition: color 0.15s ease;
+}
+
+.material-datepicker-trigger:hover .material-datepicker-trigger-icon {
+  color: #009688;
+}
+
+/* Transparent backdrop (captures outside clicks without dimming the screen) */
+.material-datepicker-backdrop {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  background: transparent;
+  z-index: 99998;
+}
+
+/* Anchored Floating Dropdown Card (Positioned directly below the field) */
+.material-datepicker-dialog {
+  position: fixed;
+  background: #ffffff;
+  width: 328px;
+  border-radius: 20px;
+  box-shadow: 0 16px 36px -6px rgba(15, 23, 42, 0.2), 0 4px 12px -2px rgba(15, 23, 42, 0.08);
+  border: 1px solid #e2e8f0;
+  padding: 18px 20px 14px 20px;
+  box-sizing: border-box;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  animation: mdpPopupIn 0.16s cubic-bezier(0.16, 1, 0.3, 1);
+  display: flex;
+  flex-direction: column;
+  z-index: 99999;
+}
+
+@keyframes mdpPopupIn {
+  from {
+    opacity: 0;
+    transform: translateY(-6px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+/* Header */
+.material-datepicker-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 2px;
+}
+
+.material-datepicker-title {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 600;
+  color: #1e293b;
+  letter-spacing: -0.2px;
+}
+
+.material-datepicker-divider {
+  height: 1px;
+  background: #e2e8f0;
+  margin: 12px 0 16px 0;
+  border: none;
+}
+
+/* Notched Outlined Date Field */
+.material-datepicker-input-group {
+  margin-bottom: 4px;
+}
+
+.material-datepicker-notched-box {
+  position: relative;
+  border: 2px solid #009688;
+  border-radius: 8px;
+  background: #ffffff;
+  display: flex;
+  align-items: center;
+  padding: 0 12px;
+  height: 48px;
+  box-sizing: border-box;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.material-datepicker-notched-box.has-error {
+  border-color: #ef4444;
+}
+
+.material-datepicker-notched-label {
+  position: absolute;
+  top: -9px;
+  left: 12px;
+  background: #ffffff;
+  padding: 0 5px;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: #009688;
+  pointer-events: none;
+  line-height: 1;
+}
+
+.material-datepicker-notched-box.has-error .material-datepicker-notched-label {
+  color: #ef4444;
+}
+
+.material-datepicker-input {
+  flex: 1;
+  border: none;
+  outline: none;
+  background: transparent;
+  font-size: 14.5px;
+  font-weight: 500;
+  color: #1e293b;
+  font-family: inherit;
+  padding: 0;
+}
+
+.material-datepicker-input::placeholder {
+  color: #94a3b8;
+  font-weight: 400;
+}
+
+.material-datepicker-cal-btn {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: #f1f5f9;
+  border: none;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #475569;
+  transition: all 0.15s ease;
+  margin-left: 6px;
+  flex-shrink: 0;
+  outline: none;
+}
+
+.material-datepicker-cal-btn:hover {
+  background: #e2e8f0;
+  color: #009688;
+}
+
+.material-datepicker-cal-btn.active {
+  background: rgba(0, 150, 136, 0.12);
+  color: #009688;
+}
+
+.material-datepicker-error-msg {
+  font-size: 11.5px;
+  color: #ef4444;
+  margin-top: 4px;
+  padding-left: 4px;
+}
+
+/* Calendar Grid (Directly visible inside the dropdown) */
+.material-datepicker-grid {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px dashed #e2e8f0;
+}
+
+.material-datepicker-grid-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 6px;
+}
+
+.material-datepicker-nav-btn {
+  background: transparent;
+  border: 1px solid #cbd5e1;
+  border-radius: 6px;
+  width: 26px;
+  height: 26px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  color: #475569;
+  transition: all 0.15s ease;
+  outline: none;
+}
+
+.material-datepicker-nav-btn:hover {
+  background: #f1f5f9;
+  border-color: #94a3b8;
+  color: #009688;
+}
+
+.material-datepicker-month-year {
+  font-size: 13px;
+  font-weight: 600;
+  color: #1e293b;
+}
+
+.material-datepicker-weekdays {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  text-align: center;
+  margin-bottom: 2px;
+}
+
+.material-datepicker-weekday {
+  font-size: 11px;
+  font-weight: 600;
+  color: #64748b;
+  padding: 3px 0;
+}
+
+.material-datepicker-days {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 2px;
+}
+
+.material-datepicker-day-cell {
+  height: 30px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 12px;
+  font-weight: 500;
+  color: #1e293b;
+  border-radius: 50%;
+  cursor: pointer;
+  transition: all 0.12s ease;
+  border: none;
+  background: transparent;
+  outline: none;
+  box-sizing: border-box;
+}
+
+.material-datepicker-day-cell:hover:not(.disabled):not(.selected) {
+  background: #f1f5f9;
+  color: #009688;
+}
+
+.material-datepicker-day-cell.other-month {
+  color: #cbd5e1;
+}
+
+.material-datepicker-day-cell.today:not(.selected) {
+  border: 1px solid #009688;
+  color: #009688;
+  font-weight: 700;
+}
+
+.material-datepicker-day-cell.selected {
+  background: #009688 !important;
+  color: #ffffff !important;
+  font-weight: 700;
+  box-shadow: 0 2px 6px rgba(0, 150, 136, 0.35);
+}
+
+.material-datepicker-day-cell.disabled {
+  color: #cbd5e1;
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
+/* Footer Action Buttons */
+.material-datepicker-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 14px;
+}
+
+.material-datepicker-btn {
+  background: transparent;
+  border: none;
+  font-size: 13.5px;
+  font-weight: 600;
+  padding: 6px 14px;
+  border-radius: 16px;
+  cursor: pointer;
+  transition: background-color 0.15s ease, transform 0.1s ease;
+  outline: none;
+}
+
+.material-datepicker-btn.cancel-btn {
+  color: #64748b;
+}
+
+.material-datepicker-btn.cancel-btn:hover {
+  color: #1e293b;
+  background: #f1f5f9;
+}
+
+.material-datepicker-btn.ok-btn {
+  color: #009688;
+  font-weight: 700;
+}
+
+.material-datepicker-btn.ok-btn:hover {
+  background: rgba(0, 150, 136, 0.08);
+}
+
+.material-datepicker-btn:active {
+  transform: scale(0.97);
+}
