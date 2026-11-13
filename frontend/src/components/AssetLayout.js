@@ -28,8 +28,8 @@ const NAV_ITEMS = [
     icon: FiClipboard,
     subItems: [
       { id: 'my-requests', path: '/requests?tab=my', label: 'My Requests', tabKey: 'my' },
-      { id: 'team-requests', path: '/requests?tab=team', label: 'Team Requests', tabKey: 'team' },
-      { id: 'all-requests', path: '/requests?tab=all', label: 'All Requests · Admin/IT', tabKey: 'all' },
+      { id: 'team-requests', path: '/requests?tab=team', label: 'Team Requests', tabKey: 'team', badge: '2' },
+      { id: 'all-requests', path: '/requests?tab=all', label: 'All Requests', tabKey: 'all', badge: 'Admin' },
     ]
   },
   { id: 'assets', path: '/assets', label: 'All Assets', icon: FiBox },
@@ -50,7 +50,7 @@ const AssetLayout = ({ children }) => {
   useEffect(() => {
     // Resolve user info from session or storage
     const storedName = sessionStorage.getItem('employeeName') || sessionStorage.getItem('name') || localStorage.getItem('employeeName') || 'Rohan Admin';
-    const storedEmpId = sessionStorage.getItem('employeeId') || localStorage.getItem('employeeId') || 'EMP001';
+    const storedEmpId = sessionStorage.getItem('employeeId') || localStorage.getItem('employeeId') || 'rohan_EMP001';
 
     setUserName(storedName);
     setEmpId(storedEmpId);
@@ -58,7 +58,7 @@ const AssetLayout = ({ children }) => {
 
   const currentPath = location.pathname;
   const searchParams = new URLSearchParams(location.search);
-  const currentTab = searchParams.get('tab');
+  const currentTab = searchParams.get('tab') || (currentPath === '/requests/team' ? 'team' : (currentPath === '/requests/all' ? 'all' : 'my'));
   const activeItem = NAV_ITEMS.find(item => currentPath.startsWith(item.path)) || NAV_ITEMS[0];
 
   const workspaceUrl = process.env.REACT_APP_WORKSPACE_URL || 'http://localhost:3001';
@@ -84,27 +84,27 @@ const AssetLayout = ({ children }) => {
         <nav className="asset-sidebar-menu">
           {NAV_ITEMS.map((item) => {
             const isActive = activeItem.id === item.id;
-            const IconComponent = item.icon;
+            const isRequests = item.id === 'requests';
+            const isRequestsActive = currentPath.startsWith('/requests');
 
             if (item.subItems) {
               return (
                 <div key={item.id} className="asset-nav-group">
                   <button
                     onClick={() => navigate(item.path)}
-                    className={`asset-nav-item ${isActive ? 'active' : ''}`}
+                    className={`asset-nav-item ${isRequestsActive ? 'requests-active' : ''}`}
                     id={`nav-${item.id}`}
                     title={item.label}
                   >
-                    <IconComponent className="asset-nav-icon" style={{ marginRight: '8px', flexShrink: 0 }} />
                     <span className="asset-nav-label" style={{ fontWeight: 600 }}>{item.label}</span>
                   </button>
                   <div className="asset-nav-sublist">
                     {item.subItems.map((sub) => {
                       const isSubActive =
-                        currentPath.startsWith('/requests') &&
+                        isRequestsActive &&
                         ((sub.tabKey === 'my' && (currentTab === 'my' || currentPath === '/requests/my')) ||
                          (sub.tabKey === 'team' && (currentTab === 'team' || currentPath === '/requests/team')) ||
-                         (sub.tabKey === 'all' && (currentTab === 'all' || currentPath === '/requests/all' || (!currentTab && currentPath === '/requests'))));
+                         (sub.tabKey === 'all' && (currentTab === 'all' || currentPath === '/requests/all')));
 
                       return (
                         <button
@@ -113,7 +113,12 @@ const AssetLayout = ({ children }) => {
                           className={`asset-nav-subitem ${isSubActive ? 'active' : ''}`}
                           title={sub.label}
                         >
-                          {sub.label}
+                          <span className="asset-subitem-label">{sub.label}</span>
+                          {sub.badge && (
+                            <span className={`asset-subitem-badge ${sub.badge === 'Admin' ? 'admin' : ''}`}>
+                              {sub.badge}
+                            </span>
+                          )}
                         </button>
                       );
                     })}
@@ -130,7 +135,6 @@ const AssetLayout = ({ children }) => {
                 id={`nav-${item.id}`}
                 title={item.label}
               >
-                <IconComponent className="asset-nav-icon" style={{ marginRight: '8px', flexShrink: 0 }} />
                 <span className="asset-nav-label">{item.label}</span>
               </button>
             );
