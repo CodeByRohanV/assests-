@@ -55,6 +55,42 @@ public class AssetStateMachineService {
     }
 
     /**
+     * Disposes an asset with full audit metadata, validating that it is not already disposed or currently assigned.
+     */
+    @Transactional
+    public AssetMaster disposeAsset(
+            Long assetId,
+            String method,
+            String reason,
+            String notes,
+            java.math.BigDecimal disposalValue,
+            java.time.LocalDate disposalDate,
+            String disposedBy) {
+        AssetMaster existing = assetMasterRepository.findById(assetId)
+                .orElseThrow(() -> new IllegalArgumentException("Asset not found"));
+
+        if (existing.getLifecycleState() == AssetLifecycleState.DISPOSED
+                || "DISPOSED".equalsIgnoreCase(existing.getStatus())) {
+            throw new IllegalStateException("Asset is already disposed");
+        }
+        if (existing.getAssignedToEmployee() != null) {
+            throw new IllegalStateException("Cannot dispose an asset that is currently assigned to an employee. Please return/unassign it first.");
+        }
+
+        AssetMaster asset = transitionState(assetId, AssetLifecycleState.DISPOSED);
+        asset.setFinancialStatus("DISPOSED");
+        asset.setDisposalMethod(method);
+        asset.setDisposalReason(reason);
+        asset.setDisposalNotes(notes);
+        asset.setDisposalValue(disposalValue);
+        asset.setDisposalDate(disposalDate != null ? disposalDate : java.time.LocalDate.now());
+        asset.setDisposedAt(java.time.LocalDateTime.now());
+        asset.setDisposedBy(disposedBy);
+
+        return assetMasterRepository.save(asset);
+    }
+
+    /**
      * Resolves the correct state when returning from maintenance
      */
     @Transactional

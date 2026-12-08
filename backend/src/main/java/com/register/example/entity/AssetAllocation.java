@@ -40,7 +40,7 @@ private String allocationId;
 private String conditionAtIssue;
 
 
-   @Column(name = "accessories_issued", length = 50)
+   @Column(name = "accessories_issued", length = 500)
 private String accessoriesIssued;
 
     @Lob

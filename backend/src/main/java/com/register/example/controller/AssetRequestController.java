@@ -44,15 +44,25 @@ public class AssetRequestController {
         return assetRequestService.getMyRequests(employeeId, tenantId);
     }
 
+    @Autowired
+    private com.register.example.service.TeamSecurityHelper teamSecurityHelper;
+
+    @Autowired
+    private com.register.example.repository.EmployeeRepository employeeRepository;
+
     /**
      * Get requests awaiting review by a specific manager
      */
     @GetMapping("/team/{managerId}")
-    public List<AssetRequest> getTeamRequests(
+    public ResponseEntity<?> getTeamRequests(
             @PathVariable String managerId,
             HttpServletRequest httpRequest) {
-        String tenantId = (String) httpRequest.getAttribute("X-Tenant-ID");
-        return assetRequestService.getTeamRequests(managerId, tenantId);
+        com.register.example.service.TeamSecurityHelper.TeamAuthContext ctx =
+                teamSecurityHelper.authorizeTeamAccess(managerId, httpRequest, employeeRepository);
+        if (ctx.errorResponse != null) {
+            return ctx.errorResponse;
+        }
+        return ResponseEntity.ok(assetRequestService.getTeamRequests(ctx.targetManagerId, ctx.tenantId));
     }
 
     /**

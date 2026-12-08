@@ -4,6 +4,7 @@ public enum MaintenanceType {
     AMC,
     CORRECTIVE,
     PREVENTIVE,
+    EMERGENCY,
     HARDWARE_REPAIR,
     SOFTWARE_UPDATE,
     INSPECTION,

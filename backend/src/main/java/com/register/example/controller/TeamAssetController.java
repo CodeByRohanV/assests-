@@ -48,6 +48,9 @@ public class TeamAssetController {
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     private com.register.example.repository.OrgChartRepository orgChartRepository;
 
+    @org.springframework.beans.factory.annotation.Autowired
+    private com.register.example.service.TeamSecurityHelper teamSecurityHelper;
+
     private String getAuthenticatedEmployeeId() {
         try {
             Authentication auth = SecurityContextHolder.getContext().getAuthentication();
@@ -159,84 +162,14 @@ public class TeamAssetController {
 
     @GetMapping
     public ResponseEntity<?> getTeamAssets(@RequestParam(required = false) String managerId) {
-        String authEmpId = getAuthenticatedEmployeeId();
-        String targetManagerId = (managerId != null && !managerId.isBlank()) ? managerId : authEmpId;
-
-        if (targetManagerId == null || targetManagerId.isBlank()) {
-            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(Map.of("error", "Unauthorized"));
+        com.register.example.service.TeamSecurityHelper.TeamAuthContext ctx =
+                teamSecurityHelper.authorizeTeamAccess(managerId, servletRequest, employeeRepository);
+        if (ctx.errorResponse != null) {
+            return ctx.errorResponse;
         }
 
-        String tenantId = (String) servletRequest.getAttribute("X-Tenant-ID");
-        Employee manager = employeeRepository.findByEmployeeId(targetManagerId).orElse(null);
-        if (manager == null) {
-            List<Employee> candidates = employeeRepository.findByEmployeeIdOrSuffix(targetManagerId);
-            if (!candidates.isEmpty()) {
-                manager = candidates.get(0);
-            }
-        }
-
-        Set<String> mgrAliases = getManagerAliases(targetManagerId, tenantId, manager);
-
-        if (!isManagerOrHasReports(manager, targetManagerId, mgrAliases)) {
-            return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("error", "Access denied: Manager, HR, or supervisory role with direct reports required"));
-        }
-
-        // Fetch direct reports from employeeRepository using all aliases
-        List<Employee> directReportees = employeeRepository.findByAssignedManagerIdIn(mgrAliases);
-        Map<String, Employee> unifiedMembersMap = new LinkedHashMap<>();
-        if (directReportees != null) {
-            for (Employee e : directReportees) {
-                if (e.getEmployeeId() != null && !e.getEmployeeId().isBlank()) {
-                    unifiedMembersMap.put(e.getEmployeeId(), e);
-                }
-            }
-        }
-
-        // Also fetch direct reports from orgChartRepository
-        if (orgChartRepository != null) {
-            List<com.register.example.entity.OrgChart> orgReportees = orgChartRepository.findByReportingManagerIdIn(mgrAliases);
-            if (orgReportees != null) {
-                for (com.register.example.entity.OrgChart o : orgReportees) {
-                    if (o.getEmployeeId() == null || o.getEmployeeId().isBlank()) continue;
-                    boolean alreadyPresent = unifiedMembersMap.keySet().stream().anyMatch(id -> isSameEmployee(id, o.getEmployeeId()));
-                    if (!alreadyPresent) {
-                        Optional<Employee> empOpt = employeeRepository.findByEmployeeId(o.getEmployeeId());
-                        if (empOpt.isPresent()) {
-                            unifiedMembersMap.put(empOpt.get().getEmployeeId(), empOpt.get());
-                        } else {
-                            Employee mockEmp = new Employee();
-                            mockEmp.setEmployeeId(o.getEmployeeId());
-                            mockEmp.setFirstName(o.getFirstName());
-                            mockEmp.setLastName(o.getLastName());
-                            mockEmp.setEmail(o.getEmail());
-                            mockEmp.setDesignation(o.getDesignation());
-                            mockEmp.setRole(o.getDesignation());
-                            mockEmp.setDepartment(o.getDepartment());
-                            unifiedMembersMap.put(o.getEmployeeId(), mockEmp);
-                        }
-                    }
-                }
-            }
-        }
-
-        List<Employee> teamMembers = new ArrayList<>(unifiedMembersMap.values());
-
-        // If the user is HR or Admin and has NO direct reports assigned, fetch active employees for the tenant
-        if (teamMembers.isEmpty() && manager != null) {
-            String roleStr = (manager.getRole() != null) ? manager.getRole().toUpperCase() : "";
-            if (roleStr.contains("ADMIN") || roleStr.contains("HR")) {
-                List<Employee> activeEmployees = employeeRepository.findByActive("yes");
-                if (activeEmployees != null) {
-                    for (Employee te : activeEmployees) {
-                        if (te.getEmployeeId() != null && !isSameEmployee(te.getEmployeeId(), targetManagerId)) {
-                            if (tenantId == null || tenantId.isBlank() || tenantId.equalsIgnoreCase(te.getTenantId())) {
-                                teamMembers.add(te);
-                            }
-                        }
-                    }
-                }
-            }
-        }
+        List<Employee> teamMembers = teamSecurityHelper.resolveDirectReports(
+                ctx, employeeRepository, orgChartRepository, true);
 
         if (teamMembers.isEmpty()) {
             return ResponseEntity.ok(Collections.emptyList());
@@ -246,15 +179,8 @@ public class TeamAssetController {
                 .map(Employee::getEmployeeId)
                 .collect(Collectors.toList());
 
-        List<AssetMaster> teamAssetsList;
-        if (tenantId != null && !tenantId.isBlank()) {
-            teamAssetsList = assetMasterRepository.findByAssignedToEmployee_EmployeeIdInAndActiveTrueAndTenantId(teamEmployeeIds, tenantId);
-        } else {
-            teamAssetsList = assetMasterRepository.findByAssignedToEmployee_EmployeeIdInAndActiveTrue(teamEmployeeIds);
-        }
-        if ((teamAssetsList == null || teamAssetsList.isEmpty()) && tenantId != null && !tenantId.isBlank()) {
-            teamAssetsList = assetMasterRepository.findByAssignedToEmployee_EmployeeIdInAndActiveTrue(teamEmployeeIds);
-        }
+        List<AssetMaster> teamAssetsList = assetMasterRepository
+                .findByAssignedToEmployee_EmployeeIdInAndActiveTrueAndTenantId(teamEmployeeIds, ctx.tenantId);
         if (teamAssetsList == null) {
             teamAssetsList = Collections.emptyList();
         }
@@ -279,18 +205,20 @@ public class TeamAssetController {
             memberMap.put("designation", displayRole);
             memberMap.put("department", member.getDepartment() != null ? member.getDepartment() : "");
             memberMap.put("email", member.getEmail() != null ? member.getEmail() : "");
+            memberMap.put("joiningDate", member.getJoiningDate() != null ? member.getJoiningDate().toString() : null);
 
             List<AssetMaster> empAssets = teamAssetsList.stream()
-                    .filter(a -> a.getAssignedToEmployee() != null && isSameEmployee(a.getAssignedToEmployee().getEmployeeId(), member.getEmployeeId()))
+                    .filter(a -> a.getAssignedToEmployee() != null && teamSecurityHelper.isSameEmployee(a.getAssignedToEmployee().getEmployeeId(), member.getEmployeeId()))
                     .collect(Collectors.toList());
 
-            // Also check active allocations in AssetAllocation table
             try {
                 List<AssetAllocation> allocs = allocationRepository.findByEmployeeAndActiveTrue(member);
                 if (allocs != null) {
                     for (AssetAllocation alloc : allocs) {
                         AssetMaster allocAsset = alloc.getAsset();
-                        if (allocAsset != null && empAssets.stream().noneMatch(ea -> ea.getId().equals(allocAsset.getId()))) {
+                        if (allocAsset != null
+                                && teamSecurityHelper.isSameTenant(allocAsset.getTenantId(), ctx.tenantId)
+                                && empAssets.stream().noneMatch(ea -> ea.getId().equals(allocAsset.getId()))) {
                             empAssets.add(allocAsset);
                         }
                     }
@@ -351,6 +279,12 @@ public class TeamAssetController {
                     returnRequested = true;
                 }
                 aMap.put("returnRequested", returnRequested);
+                aMap.put("technicalSpecs", teamSecurityHelper.sanitizeTechnicalSpecs(am.getTechnicalSpecs()));
+                Map<String, String> safeDv = teamSecurityHelper.allowListedDynamicValues(am.getDynamicValues());
+                if (safeDv != null) {
+                    aMap.put("dynamicValues", safeDv);
+                }
+                teamSecurityHelper.stripFinancialKeysInPlace(aMap);
 
                 assetList.add(aMap);
             }
@@ -364,22 +298,22 @@ public class TeamAssetController {
 
     @PostMapping("/{assetId}/return-request")
     public ResponseEntity<?> requestReturn(@PathVariable Long assetId) {
-        String authEmpId = getAuthenticatedEmployeeId();
+        String authEmpId = teamSecurityHelper.getAuthenticatedEmployeeId();
         if (authEmpId == null || authEmpId.isBlank()) {
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(Map.of("error", "Unauthorized"));
         }
 
-        String tenantId = (String) servletRequest.getAttribute("X-Tenant-ID");
-        Employee manager = employeeRepository.findByEmployeeId(authEmpId).orElse(null);
-        if (manager == null) {
-            List<Employee> candidates = employeeRepository.findByEmployeeIdOrSuffix(authEmpId);
-            if (!candidates.isEmpty()) {
-                manager = candidates.get(0);
-            }
+        String tenantId = teamSecurityHelper.getVerifiedTenantId(servletRequest);
+        if (tenantId == null) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("error", "Tenant context is required"));
         }
-        Set<String> mgrAliases = getManagerAliases(authEmpId, tenantId, manager);
 
-        if (!isManagerOrHasReports(manager, authEmpId, mgrAliases)) {
+        Employee manager = teamSecurityHelper.findEmployeeInTenant(employeeRepository, authEmpId, tenantId);
+        Set<String> mgrAliases = teamSecurityHelper.getManagerAliases(authEmpId, tenantId, manager);
+        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
+        boolean callerIsAdminOrHr = teamSecurityHelper.isAdminOrHr(manager, auth);
+
+        if (!callerIsAdminOrHr && !isManagerOrHasReports(manager, authEmpId, mgrAliases)) {
             return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("error", "Access denied: Manager role required"));
         }
 
@@ -388,16 +322,29 @@ public class TeamAssetController {
             return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("error", "Asset not found with id: " + assetId));
         }
 
-        // Ensure the asset belongs to a direct report of this manager
-        if (asset.getAssignedToEmployee() != null) {
-            Employee assignedEmp = asset.getAssignedToEmployee();
+        if (!teamSecurityHelper.isSameTenant(asset.getTenantId(), tenantId)) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("error", "Asset does not belong to your organization"));
+        }
+
+        Employee assignedEmp = asset.getAssignedToEmployee();
+        if (assignedEmp == null) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("error", "Asset has no assigned holder"));
+        }
+
+        if (!callerIsAdminOrHr) {
             String assignedMgrId = assignedEmp.getAssignedManagerId();
-            boolean isDirectReport = (assignedMgrId != null && mgrAliases.stream().anyMatch(a -> isSameEmployee(a, assignedMgrId)));
+            boolean isDirectReport = (assignedMgrId != null && mgrAliases.stream().anyMatch(a -> teamSecurityHelper.isSameEmployee(a, assignedMgrId)));
+            if (!isDirectReport && orgChartRepository != null) {
+                try {
+                    List<com.register.example.entity.OrgChart> oReports = orgChartRepository.findByReportingManagerIdIn(mgrAliases);
+                    if (oReports != null) {
+                        isDirectReport = oReports.stream().anyMatch(o ->
+                                teamSecurityHelper.isSameEmployee(o.getEmployeeId(), assignedEmp.getEmployeeId()));
+                    }
+                } catch (Exception ignored) {}
+            }
             if (!isDirectReport) {
-                String role = (manager != null && manager.getRole() != null) ? manager.getRole().toUpperCase() : "";
-                if (!role.contains("ADMIN") && !role.contains("HR")) {
-                    return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("error", "Asset does not belong to your team"));
-                }
+                return ResponseEntity.status(HttpStatus.FORBIDDEN).body(Map.of("error", "Asset does not belong to your team"));
             }
         }
 

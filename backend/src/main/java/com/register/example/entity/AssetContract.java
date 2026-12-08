@@ -49,4 +49,7 @@ public class AssetContract extends BaseEntity {
 
     @Column(length = 1000)
     private String notes;
+
+    @Column(name = "tenant_id", length = 64)
+    private String tenantId;
 }

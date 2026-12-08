@@ -87,9 +87,13 @@ public class AssetDropdownOptionController {
     }
 
     @DeleteMapping("/{id}")
-    public ResponseEntity<Void> deleteOption(@PathVariable Long id) {
-        service.deleteOption(id);
-        return ResponseEntity.ok().build();
+    public ResponseEntity<Object> deleteOption(@PathVariable Long id) {
+        try {
+            service.deleteOption(id);
+            return ResponseEntity.ok().build();
+        } catch (IllegalStateException e) {
+            return ResponseEntity.badRequest().body(Map.of("message", e.getMessage()));
+        }
     }
 
     @PutMapping("/{id}")

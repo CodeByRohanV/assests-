@@ -1,0 +1,2 @@
+event_id,tenant_id,event_type,document_type,document_number,idempotency_key,exported_at,payload_json
+1,"test-po-tenant-1796376279545","PO_COMMITMENT","PURCHASE","PO-2026-0001","PO_COMMIT_1_0",2026-12-04T14:54:39.980208800,"{""amount"":472000.00,""costCentre"":""CC-ENG"",""poNumber"":""PO-2026-0001""}"

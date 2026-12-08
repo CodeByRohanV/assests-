@@ -20,14 +20,10 @@ public class AssetVendorController {
     @GetMapping
     public List<AssetVendor> getAllVendors(HttpServletRequest request) {
         String tenantId = (String) request.getAttribute("X-Tenant-ID");
-        if (tenantId != null && !tenantId.trim().isEmpty()) {
-            List<AssetVendor> list = vendorRepository.findByTenantId(tenantId);
-            if (!list.isEmpty() || "scaloz".equalsIgnoreCase(tenantId)) {
-                return list;
-            }
-            return vendorRepository.findByTenantId("scaloz");
+        if (tenantId == null || tenantId.trim().isEmpty()) {
+            return java.util.Collections.emptyList();
         }
-        return vendorRepository.findAll();
+        return vendorRepository.findByTenantId(tenantId);
     }
 
     @PostMapping
@@ -38,17 +34,14 @@ public class AssetVendorController {
         }
 
         String tenantId = (String) request.getAttribute("X-Tenant-ID");
-        
-        if (tenantId != null && !tenantId.trim().isEmpty()) {
-            if (vendorRepository.existsByVendorNameIgnoreCaseAndTenantId(name, tenantId)) {
-                return ResponseEntity.badRequest().body("Vendor with this name already exists.");
-            }
-            vendor.setTenantId(tenantId);
-        } else {
-            if (vendorRepository.existsByVendorNameIgnoreCase(name)) {
-                return ResponseEntity.badRequest().body("Vendor with this name already exists.");
-            }
+        if (tenantId == null || tenantId.trim().isEmpty()) {
+            return ResponseEntity.badRequest().body("Tenant ID is required.");
         }
+
+        if (vendorRepository.existsByVendorNameIgnoreCaseAndTenantId(name, tenantId)) {
+            return ResponseEntity.badRequest().body("Vendor with this name already exists.");
+        }
+        vendor.setTenantId(tenantId);
 
         if (vendor.getVendorId() == null || vendor.getVendorId().trim().isEmpty()) {
             vendor.setVendorId("VND-" + System.currentTimeMillis());
@@ -64,17 +57,16 @@ public class AssetVendorController {
         }
         
         String tenantId = (String) request.getAttribute("X-Tenant-ID");
-        
-        return vendorRepository.findById(id).map(vendor -> {
+        if (tenantId == null || tenantId.trim().isEmpty()) {
+            return ResponseEntity.badRequest().body("Tenant ID is required.");
+        }
+
+        return vendorRepository.findById(id)
+                .filter(v -> tenantId.equalsIgnoreCase(v.getTenantId()))
+                .map(vendor -> {
             if (!vendor.getVendorName().equalsIgnoreCase(name)) {
-                if (tenantId != null && !tenantId.trim().isEmpty()) {
-                    if (vendorRepository.existsByVendorNameIgnoreCaseAndTenantId(name, tenantId)) {
-                        return ResponseEntity.badRequest().body("Vendor with this name already exists.");
-                    }
-                } else {
-                    if (vendorRepository.existsByVendorNameIgnoreCase(name)) {
-                        return ResponseEntity.badRequest().body("Vendor with this name already exists.");
-                    }
+                if (vendorRepository.existsByVendorNameIgnoreCaseAndTenantId(name, tenantId)) {
+                    return ResponseEntity.badRequest().body("Vendor with this name already exists.");
                 }
             }
             
@@ -91,8 +83,14 @@ public class AssetVendorController {
     }
 
     @DeleteMapping("/{id}")
-    public ResponseEntity<Void> deleteVendor(@PathVariable Long id) {
-        return vendorRepository.findById(id).map(vendor -> {
+    public ResponseEntity<Void> deleteVendor(@PathVariable Long id, HttpServletRequest request) {
+        String tenantId = (String) request.getAttribute("X-Tenant-ID");
+        if (tenantId == null || tenantId.trim().isEmpty()) {
+            return ResponseEntity.notFound().build();
+        }
+        return vendorRepository.findById(id)
+                .filter(v -> tenantId.equalsIgnoreCase(v.getTenantId()))
+                .map(vendor -> {
             vendorRepository.delete(vendor);
             return ResponseEntity.ok().<Void>build();
         }).orElse(ResponseEntity.notFound().build());

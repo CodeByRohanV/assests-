@@ -28,6 +28,8 @@ public class AssetMasterDTO {
     private String creationMode;
     private String sourceSystem;
     private String externalAssetId;
+    private java.time.LocalDate purchaseDate;
+    private java.time.LocalDate warrantyEndDate;
     private Map<String, String> dynamicValues;
     private Map<String, Object> technicalSpecs;
 

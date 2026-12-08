@@ -23,8 +23,12 @@ public class AssetContractController {
     private AssetContractAssignmentRepository assignmentRepository;
 
     @GetMapping
-    public List<AssetContract> getAllContracts() {
-        return contractRepository.findAll();
+    public List<AssetContract> getAllContracts(jakarta.servlet.http.HttpServletRequest request) {
+        String tenantId = (String) request.getAttribute("X-Tenant-ID");
+        if (tenantId == null || tenantId.isBlank()) {
+            return java.util.Collections.emptyList();
+        }
+        return contractRepository.findByTenantId(tenantId);
     }
 
     @Autowired
@@ -34,19 +38,31 @@ public class AssetContractController {
     private com.register.example.repository.AssetPurchaseOrderRepository poRepository;
 
     @PostMapping
-    public AssetContract createContract(@RequestBody AssetContract contract) {
+    public AssetContract createContract(@RequestBody AssetContract contract, jakarta.servlet.http.HttpServletRequest request) {
+        String tenantId = (String) request.getAttribute("X-Tenant-ID");
+        contract.setTenantId(tenantId);
         if (contract.getVendor() != null && contract.getVendor().getId() != null) {
-            vendorRepository.findById(contract.getVendor().getId()).ifPresent(contract::setVendor);
+            vendorRepository.findById(contract.getVendor().getId())
+                    .filter(v -> tenantId != null && tenantId.equalsIgnoreCase(v.getTenantId()))
+                    .ifPresent(contract::setVendor);
         }
         if (contract.getPurchaseOrder() != null && contract.getPurchaseOrder().getId() != null) {
-            poRepository.findById(contract.getPurchaseOrder().getId()).ifPresent(contract::setPurchaseOrder);
+            poRepository.findById(contract.getPurchaseOrder().getId())
+                    .filter(p -> tenantId != null && tenantId.equalsIgnoreCase(p.getTenantId()))
+                    .ifPresent(contract::setPurchaseOrder);
         }
         return contractRepository.save(contract);
     }
 
     @DeleteMapping("/{id}")
-    public ResponseEntity<Void> deleteContract(@PathVariable Long id) {
-        return contractRepository.findById(id).map(contract -> {
+    public ResponseEntity<Void> deleteContract(@PathVariable Long id, jakarta.servlet.http.HttpServletRequest request) {
+        String tenantId = (String) request.getAttribute("X-Tenant-ID");
+        if (tenantId == null || tenantId.isBlank()) {
+            return ResponseEntity.notFound().build();
+        }
+        return contractRepository.findById(id)
+                .filter(c -> tenantId.equalsIgnoreCase(c.getTenantId()))
+                .map(contract -> {
             contractRepository.delete(contract);
             return ResponseEntity.ok().<Void>build();
         }).orElse(ResponseEntity.notFound().build());
@@ -62,8 +78,13 @@ public class AssetContractController {
     // --- Lifecycle & Renewal ---
 
     @PostMapping("/{id}/renew")
-    public ResponseEntity<?> renewContract(@PathVariable Long id, @RequestBody AssetContract renewalDetails) {
-        Optional<AssetContract> optContract = contractRepository.findById(id);
+    public ResponseEntity<?> renewContract(@PathVariable Long id, @RequestBody AssetContract renewalDetails, jakarta.servlet.http.HttpServletRequest request) {
+        String tenantId = (String) request.getAttribute("X-Tenant-ID");
+        if (tenantId == null || tenantId.isBlank()) {
+            return ResponseEntity.notFound().build();
+        }
+        Optional<AssetContract> optContract = contractRepository.findById(id)
+                .filter(c -> tenantId.equalsIgnoreCase(c.getTenantId()));
         if (optContract.isEmpty()) {
             return ResponseEntity.notFound().build();
         }
@@ -84,6 +105,7 @@ public class AssetContractController {
         newContract.setCost(renewalDetails.getCost());
         newContract.setNotes(renewalDetails.getNotes());
         newContract.setStatus("ACTIVE");
+        newContract.setTenantId(tenantId);
 
         AssetContract savedContract = contractRepository.save(newContract);
         return ResponseEntity.ok(savedContract);
@@ -91,10 +113,13 @@ public class AssetContractController {
 
     // --- KPIs ---
     @GetMapping("/kpis")
-    public ResponseEntity<java.util.Map<String, Object>> getContractKPIs() {
+    public ResponseEntity<java.util.Map<String, Object>> getContractKPIs(jakarta.servlet.http.HttpServletRequest request) {
+        String tenantId = (String) request.getAttribute("X-Tenant-ID");
         java.util.Map<String, Object> kpis = new java.util.HashMap<>();
         
-        List<AssetContract> allContracts = contractRepository.findAll();
+        List<AssetContract> allContracts = (tenantId != null && !tenantId.isBlank())
+                ? contractRepository.findByTenantId(tenantId)
+                : java.util.Collections.emptyList();
         
         long activeContracts = allContracts.stream().filter(c -> "ACTIVE".equals(c.getStatus())).count();
         long activeWarranties = allContracts.stream().filter(c -> "ACTIVE".equals(c.getStatus()) && ("WARRANTY".equals(c.getContractType()) || "AMC".equals(c.getContractType()))).count();

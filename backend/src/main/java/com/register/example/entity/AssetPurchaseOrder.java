@@ -35,6 +35,17 @@ public class AssetPurchaseOrder extends BaseEntity {
     @JoinColumn(name = "purchase_order_id", updatable = false, insertable = false)
     private java.util.List<AssetPurchaseOrderItem> items;
 
+    @Column(name = "tenant_id", length = 64)
+    private String tenantId;
+
+    public String getTenantId() {
+        return tenantId;
+    }
+
+    public void setTenantId(String tenantId) {
+        this.tenantId = tenantId;
+    }
+
     // Getters and Setters
 
     public Long getId() {

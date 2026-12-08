@@ -60,17 +60,23 @@ CREATE TABLE IF NOT EXISTS employee_portal (
 CREATE TABLE IF NOT EXISTS asset_categories (
     id BIGINT AUTO_INCREMENT PRIMARY KEY,
     name VARCHAR(50) NOT NULL,
+    code VARCHAR(50),
+    sort_order INT DEFAULT 0,
     parent_category_id BIGINT,
     active BOOLEAN NOT NULL DEFAULT TRUE,
     depreciation_method VARCHAR(50) DEFAULT 'NONE',
     useful_life_months INT DEFAULT 0,
     salvage_value DOUBLE DEFAULT 0.0,
+    deleted_at DATETIME DEFAULT NULL,
     created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
     updated_at DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     FOREIGN KEY (parent_category_id) REFERENCES asset_categories(id) ON DELETE SET NULL,
     INDEX idx_cat_name (name),
+    INDEX idx_cat_code (code),
     INDEX idx_cat_parent (parent_category_id),
-    INDEX idx_cat_active (active)
+    INDEX idx_cat_active (active),
+    INDEX idx_cat_deleted (deleted_at),
+    INDEX idx_cat_sort (sort_order)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- -----------------------------------------------------------------------------
@@ -603,6 +609,33 @@ CREATE TABLE IF NOT EXISTS asset_request_audit (
     comments TEXT,
     created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
     INDEX idx_req_audit_req_id (request_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- -----------------------------------------------------------------------------
+-- Table: asset_import_history (Audit history of asset imports)
+-- -----------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS asset_import_history (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    batch_id VARCHAR(60) NOT NULL UNIQUE,
+    file_name VARCHAR(255) NOT NULL,
+    file_type VARCHAR(30),
+    file_size BIGINT,
+    imported_by VARCHAR(100),
+    imported_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    total_rows INT DEFAULT 0,
+    created_count INT DEFAULT 0,
+    updated_count INT DEFAULT 0,
+    skipped_count INT DEFAULT 0,
+    failed_count INT DEFAULT 0,
+    status VARCHAR(50) NOT NULL,
+    tenant_id VARCHAR(100),
+    summary_message VARCHAR(1000),
+    options_json VARCHAR(2000),
+    error_report_json LONGTEXT,
+    created_asset_tags_json LONGTEXT,
+    INDEX idx_import_batch_id (batch_id),
+    INDEX idx_import_tenant_id (tenant_id),
+    INDEX idx_import_date (imported_at)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 SET FOREIGN_KEY_CHECKS = 1;

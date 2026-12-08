@@ -84,6 +84,75 @@ private String location;
  
     @Transient
     private Double currentBookValue;
+
+    // Existing live DB columns mapped additively (no behavior change when procurement_v2 is OFF)
+    @Column(name = "is_consumable")
+    private Boolean isConsumable = false;
+
+    @Column(name = "next_service_date")
+    private java.time.LocalDate nextServiceDate;
+
+    @Column(name = "last_verified_date")
+    private java.time.LocalDate lastVerifiedDate;
+
+    @Column(name = "legal_entity", length = 100)
+    private String legalEntity = "Orion Technologies Pvt Ltd";
+
+    @Column(name = "cost_centre", length = 50)
+    private String costCentre;
+
+    @Column(name = "custodian_team", length = 100)
+    private String custodianTeam;
+
+    // Additive Procurement & Financials V2 columns
+    @Column(name = "acquisition_cost", precision = 19, scale = 2)
+    private java.math.BigDecimal acquisitionCost;
+
+    @Column(name = "residual_value", precision = 19, scale = 2)
+    private java.math.BigDecimal residualValue;
+
+    @Column(name = "put_to_use_date")
+    private java.time.LocalDate putToUseDate;
+
+    @Column(name = "financial_status", length = 40)
+    private String financialStatus;
+
+    @Column(name = "source_purchase_line_id")
+    private Long sourcePurchaseLineId;
+
+    @Column(name = "legal_entity_id")
+    private Long legalEntityId;
+
+    @Column(name = "cost_centre_id")
+    private Long costCentreId;
+
+    // Disposal metadata
+    @Column(name = "disposal_method", length = 50)
+    private String disposalMethod;
+
+    @Column(name = "disposal_reason", length = 255)
+    private String disposalReason;
+
+    @Column(name = "disposal_notes", columnDefinition = "TEXT")
+    private String disposalNotes;
+
+    @Column(name = "disposal_value", precision = 19, scale = 2)
+    private java.math.BigDecimal disposalValue;
+
+    @Column(name = "disposal_date")
+    private java.time.LocalDate disposalDate;
+
+    @Column(name = "disposed_at")
+    private java.time.LocalDateTime disposedAt;
+
+    @Column(name = "disposed_by", length = 120)
+    private String disposedBy;
+
+    @Column(name = "purchase_date")
+    private java.time.LocalDate purchaseDate;
+
+    @Column(name = "warranty_end_date")
+    private java.time.LocalDate warrantyEndDate;
  
  
  
@@ -132,6 +201,6 @@ private String externalAssetId;
     }
  
     public enum CreationMode {
-        MANUAL, EXTERNAL
+        MANUAL, EXTERNAL, IMPORT
     }
 }

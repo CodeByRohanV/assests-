@@ -84,4 +84,7 @@ public interface AssetAllocationRepository extends JpaRepository<AssetAllocation
     
     @Query("SELECT a FROM AssetAllocation a WHERE a.returnDate IS NULL AND a.expectedReturnDate BETWEEN :start AND :end")
     List<AssetAllocation> findByReturnDateIsNullAndExpectedReturnDateBetween(@Param("start") java.time.LocalDate start, @Param("end") java.time.LocalDate end);
+
+    @Query("SELECT a.asset.id, MAX(a.returnDate) FROM AssetAllocation a WHERE a.asset.id IN :assetIds AND a.returnDate IS NOT NULL GROUP BY a.asset.id")
+    List<Object[]> findMaxReturnDateByAssetIds(@Param("assetIds") List<Long> assetIds);
 }

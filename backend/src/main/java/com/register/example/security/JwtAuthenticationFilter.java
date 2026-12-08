@@ -5,6 +5,7 @@ import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.core.env.Environment;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -22,7 +23,37 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
     @Autowired
     private JwtTokenProvider tokenProvider;
 
+    @Autowired(required = false)
+    private Environment environment;
+
     private static final String CONST_APPLICATION_JSON = "application/json";
+
+    private boolean isDevProfileActive() {
+        if (environment == null) {
+            return false;
+        }
+        for (String profile : environment.getActiveProfiles()) {
+            if ("dev".equalsIgnoreCase(profile)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private String normalizeTenantForCompare(String value) {
+        return value == null ? "" : value.trim().replace('_', '-').toLowerCase(java.util.Locale.ROOT);
+    }
+
+    private String resolveHeaderTenant(HttpServletRequest request) {
+        String headerTenant = request.getHeader("X-Tenant-ID");
+        if (headerTenant == null || headerTenant.isBlank()) {
+            headerTenant = request.getHeader("tenant-id");
+        }
+        if (headerTenant == null || headerTenant.isBlank()) {
+            headerTenant = request.getHeader("tenant");
+        }
+        return (headerTenant == null || headerTenant.isBlank()) ? null : headerTenant.trim();
+    }
 
     @Override
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain filterChain)
@@ -35,6 +66,8 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         }
 
         String path = request.getRequestURI();
+        boolean isV2Api = path != null && (path.equals("/api/procurement-v2") || path.startsWith("/api/procurement-v2/"));
+        boolean isDevProfile = isDevProfileActive();
 
         // Skip public / health routes
         boolean isPublic = path.equals("/health") ||
@@ -57,23 +90,34 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
             return;
         }
 
-        // If no token provided on asset routes, populate default ADMIN authentication so developer UI works seamlessly
+        // For V2 Procurement APIs, require authentication (no anonymous ADMIN fallback outside dev profile)
         if (!hasToken) {
-            String headerTenant = request.getHeader("X-Tenant-ID");
-            if (headerTenant == null || headerTenant.isBlank()) {
-                headerTenant = request.getHeader("tenant-id");
+            if (isV2Api && !isDevProfile) {
+                response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
+                response.setContentType(CONST_APPLICATION_JSON);
+                response.getWriter().write("{\"error\": \"Authentication required for Procurement V2 APIs.\"}");
+                return;
             }
-            if (headerTenant == null || headerTenant.isBlank()) {
-                headerTenant = request.getHeader("tenant");
-            }
-            if (headerTenant == null || headerTenant.isBlank()) {
-                headerTenant = "scaloz";
+            String headerTenant = resolveHeaderTenant(request);
+            if (headerTenant == null) {
+                headerTenant = isV2Api ? "rohan-local-dev" : "scaloz";
             }
             request.setAttribute("X-Tenant-ID", headerTenant);
             request.setAttribute("tenant", headerTenant);
+            if (isV2Api) {
+                request.setAttribute("V2_JWT_TENANT", headerTenant);
+                request.setAttribute("V2_DEV_FALLBACK", Boolean.TRUE);
+            }
 
+            String devPrincipal = request.getHeader("X-Employee-ID");
+            if (devPrincipal != null) {
+                devPrincipal = devPrincipal.trim();
+                if (devPrincipal.isEmpty() || "ADMIN".equalsIgnoreCase(devPrincipal)) {
+                    devPrincipal = null;
+                }
+            }
             UsernamePasswordAuthenticationToken devAuth = new UsernamePasswordAuthenticationToken(
-                    "ADMIN", null, Collections.singletonList(new SimpleGrantedAuthority("ROLE_ADMIN")));
+                    devPrincipal, null, Collections.singletonList(new SimpleGrantedAuthority("ROLE_ADMIN")));
             devAuth.setDetails(new WebAuthenticationDetailsSource().buildDetails(request));
             SecurityContextHolder.getContext().setAuthentication(devAuth);
 
@@ -83,23 +127,34 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
         String token = authHeader.substring(7);
 
-        // Support standalone / local development tokens seamlessly without external IAM requirement
+        // Support standalone / local development tokens seamlessly without external IAM requirement (for V2 only under dev profile)
         if ("standalone-dev-token".equals(token) || "dev-token".equals(token) || token.startsWith("standalone-")) {
-            String headerTenant = request.getHeader("X-Tenant-ID");
-            if (headerTenant == null || headerTenant.isBlank()) {
-                headerTenant = request.getHeader("tenant-id");
+            if (isV2Api && !isDevProfile) {
+                response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
+                response.setContentType(CONST_APPLICATION_JSON);
+                response.getWriter().write("{\"error\": \"Development fallback token is disabled for Procurement V2 outside dev profile.\"}");
+                return;
             }
-            if (headerTenant == null || headerTenant.isBlank()) {
-                headerTenant = request.getHeader("tenant");
-            }
-            if (headerTenant == null || headerTenant.isBlank()) {
-                headerTenant = "scaloz";
+            String headerTenant = resolveHeaderTenant(request);
+            if (headerTenant == null) {
+                headerTenant = isV2Api ? "rohan-local-dev" : "scaloz";
             }
             request.setAttribute("X-Tenant-ID", headerTenant);
             request.setAttribute("tenant", headerTenant);
+            if (isV2Api) {
+                request.setAttribute("V2_JWT_TENANT", headerTenant);
+                request.setAttribute("V2_DEV_FALLBACK", Boolean.TRUE);
+            }
 
+            String devPrincipal = request.getHeader("X-Employee-ID");
+            if (devPrincipal != null) {
+                devPrincipal = devPrincipal.trim();
+                if (devPrincipal.isEmpty() || "ADMIN".equalsIgnoreCase(devPrincipal)) {
+                    devPrincipal = null;
+                }
+            }
             UsernamePasswordAuthenticationToken devAuth = new UsernamePasswordAuthenticationToken(
-                    "rohan_EMP001", null, Collections.singletonList(new SimpleGrantedAuthority("ROLE_ADMIN")));
+                    devPrincipal, null, Collections.singletonList(new SimpleGrantedAuthority("ROLE_ADMIN")));
             devAuth.setDetails(new WebAuthenticationDetailsSource().buildDetails(request));
             SecurityContextHolder.getContext().setAuthentication(devAuth);
 
@@ -140,18 +195,34 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                 tenantId = tokenProvider.extractStringClaim(token, "tenant_id");
             }
 
-            String headerTenant = request.getHeader("X-Tenant-ID");
-            if (headerTenant == null || headerTenant.trim().isEmpty()) {
-                headerTenant = request.getHeader("tenant-id");
-            }
-            if (headerTenant == null || headerTenant.trim().isEmpty()) {
-                headerTenant = request.getHeader("tenant");
+            String headerTenant = resolveHeaderTenant(request);
+            String jwtTenant = (tenant != null && !tenant.trim().isEmpty()) ? tenant.trim()
+                    : (tenantId != null && !tenantId.trim().isEmpty() ? tenantId.trim() : null);
+
+            if (jwtTenant != null && headerTenant != null
+                    && !normalizeTenantForCompare(headerTenant).equals(normalizeTenantForCompare(jwtTenant))) {
+                response.setStatus(HttpServletResponse.SC_FORBIDDEN);
+                response.setContentType(CONST_APPLICATION_JSON);
+                response.getWriter().write("{\"error\": \"Cross-tenant access denied: tenant header does not match authenticated token.\"}");
+                return;
             }
 
-            String effectiveTenant = (tenant != null && !tenant.trim().isEmpty()) ? tenant : headerTenant;
-            if (effectiveTenant != null) {
-                request.setAttribute("X-Tenant-ID", effectiveTenant.trim());
-                request.setAttribute("tenant", effectiveTenant.trim());
+            if (isV2Api) {
+                if (jwtTenant == null) {
+                    response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
+                    response.setContentType(CONST_APPLICATION_JSON);
+                    response.getWriter().write("{\"error\": \"Authenticated JWT missing required tenant claim.\"}");
+                    return;
+                }
+                request.setAttribute("V2_JWT_TENANT", jwtTenant);
+                request.setAttribute("X-Tenant-ID", jwtTenant);
+                request.setAttribute("tenant", jwtTenant);
+            } else {
+                String effectiveTenant = (jwtTenant != null) ? jwtTenant : headerTenant;
+                if (effectiveTenant != null) {
+                    request.setAttribute("X-Tenant-ID", effectiveTenant.trim());
+                    request.setAttribute("tenant", effectiveTenant.trim());
+                }
             }
             if (tenantId != null) {
                 request.setAttribute("X-Tenant-ID-Num", tenantId);

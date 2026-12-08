@@ -107,6 +107,8 @@ public class AssetAllocationController {
         map.put(CONST_CONDITION_AT_RETURN, a.getConditionAtReturn());
         map.put(CONST_DAMAGE_NOTES, a.getDamageNotes());
         map.put(CONST_VERIFIED_BY, a.getVerifiedBy());
+        map.put("acknowledgementStatus", a.getAcknowledgementStatus() != null ? a.getAcknowledgementStatus().name() : "PENDING");
+        map.put("acknowledgementTimestamp", a.getAcknowledgementTimestamp() != null ? a.getAcknowledgementTimestamp().toString() : null);
         
         if (a.getAsset() != null) {
             java.util.Map<String, Object> assetMap = new java.util.HashMap<>();
@@ -179,8 +181,24 @@ public class AssetAllocationController {
 
     @PostMapping
     public ResponseEntity<Object> allocateAsset(@RequestBody Map<String, Object> requestBody,
-            @RequestParam String userId, HttpServletRequest request) {
+            @RequestParam(required = false) String userId, HttpServletRequest request) {
         try {
+            String resolvedUserId = null;
+            org.springframework.security.core.Authentication auth =
+                    org.springframework.security.core.context.SecurityContextHolder.getContext().getAuthentication();
+            if (auth != null && auth.isAuthenticated() && auth.getPrincipal() != null) {
+                String principal = auth.getName();
+                if (principal != null && !principal.isBlank()
+                        && !"anonymousUser".equalsIgnoreCase(principal)
+                        && !"ADMIN".equalsIgnoreCase(principal.trim())) {
+                    resolvedUserId = principal.trim();
+                }
+            }
+            if (resolvedUserId == null && userId != null && !userId.isBlank()
+                    && !"anonymousUser".equalsIgnoreCase(userId.trim())) {
+                resolvedUserId = userId.trim();
+            }
+            userId = (resolvedUserId != null && !resolvedUserId.isBlank()) ? resolvedUserId : "SYSTEM";
 
             // Store request details for audit
             Map<String, Object> auditRequest = new HashMap<>();
@@ -349,9 +367,18 @@ public class AssetAllocationController {
     }
 
     @PutMapping("/{assetId}/acknowledge")
-    public ResponseEntity<AssetAllocation> acknowledgeAllocation(@PathVariable Long assetId) {
-        AssetAllocation allocation = allocationService.acknowledgeAllocation(assetId);
-        return ResponseEntity.ok(allocation);
+    public ResponseEntity<?> acknowledgeAllocation(@PathVariable Long assetId) {
+        try {
+            AssetAllocation allocation = allocationService.acknowledgeAllocation(assetId);
+            Map<String, Object> resp = new HashMap<>();
+            resp.put("id", allocation.getId());
+            resp.put("acknowledgementStatus", allocation.getAcknowledgementStatus() != null ? allocation.getAcknowledgementStatus().name() : "ACKNOWLEDGED");
+            resp.put("acknowledgementTimestamp", allocation.getAcknowledgementTimestamp() != null ? allocation.getAcknowledgementTimestamp().toString() : null);
+            resp.put("message", "Asset receipt acknowledged successfully");
+            return ResponseEntity.ok(resp);
+        } catch (Exception e) {
+            return ResponseEntity.badRequest().body(Map.of("message", e.getMessage() != null ? e.getMessage() : "Unable to acknowledge asset"));
+        }
     }
 }
 

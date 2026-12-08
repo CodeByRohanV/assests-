@@ -1,0 +1,4 @@
+# Local developer profile only. Never activate in production deployments.
+# Under this profile, standalone-dev-token and local fallback auth work for /api/procurement-v2/**.
+features:
+  procurement_v2: ${PROCUREMENT_V2:true}

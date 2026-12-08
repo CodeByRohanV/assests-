@@ -125,6 +125,11 @@ public class EmployeeAssetDTO {
     }
 
     private java.util.Map<String, Object> technicalSpecs;
+    private String assignedBy;
+    private java.util.List<String> accessoriesIssued;
+    @com.fasterxml.jackson.annotation.JsonFormat(pattern = "yyyy-MM-dd")
+    private LocalDate returnDueDate;
+    private String location;
 
     public java.util.Map<String, Object> getTechnicalSpecs() {
         return technicalSpecs;
@@ -132,5 +137,37 @@ public class EmployeeAssetDTO {
 
     public void setTechnicalSpecs(java.util.Map<String, Object> technicalSpecs) {
         this.technicalSpecs = technicalSpecs;
+    }
+
+    public String getAssignedBy() {
+        return assignedBy;
+    }
+
+    public void setAssignedBy(String assignedBy) {
+        this.assignedBy = assignedBy;
+    }
+
+    public java.util.List<String> getAccessoriesIssued() {
+        return accessoriesIssued;
+    }
+
+    public void setAccessoriesIssued(java.util.List<String> accessoriesIssued) {
+        this.accessoriesIssued = accessoriesIssued;
+    }
+
+    public LocalDate getReturnDueDate() {
+        return returnDueDate;
+    }
+
+    public void setReturnDueDate(LocalDate returnDueDate) {
+        this.returnDueDate = returnDueDate;
+    }
+
+    public String getLocation() {
+        return location;
+    }
+
+    public void setLocation(String location) {
+        this.location = location;
     }
 }

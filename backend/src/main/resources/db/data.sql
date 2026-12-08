@@ -20,32 +20,38 @@ ON DUPLICATE KEY UPDATE first_name=VALUES(first_name), email=VALUES(email);
 -- -----------------------------------------------------------------------------
 -- Seed Asset Categories & Sub-categories
 -- -----------------------------------------------------------------------------
-INSERT INTO asset_categories (id, name, parent_category_id, active, depreciation_method, useful_life_months, salvage_value) VALUES
-(1, 'Hardware', NULL, TRUE, 'STRAIGHT_LINE', 36, 5000.0),
-(2, 'Software Licenses', NULL, TRUE, 'NONE', 12, 0.0),
-(3, 'Peripherals', NULL, TRUE, 'STRAIGHT_LINE', 24, 500.0),
-(4, 'Office Furniture', NULL, TRUE, 'STRAIGHT_LINE', 60, 2000.0),
-(5, 'Laptops', 1, TRUE, 'STRAIGHT_LINE', 36, 10000.0),
-(6, 'Desktops', 1, TRUE, 'STRAIGHT_LINE', 48, 8000.0),
-(7, 'Monitors', 1, TRUE, 'STRAIGHT_LINE', 36, 2000.0),
-(8, 'Keyboards & Mice', 3, TRUE, 'STRAIGHT_LINE', 24, 300.0),
-(9, 'Ergonomic Chairs', 4, TRUE, 'STRAIGHT_LINE', 60, 1500.0),
-(10, 'Cloud Infrastructure', NULL, TRUE, 'NONE', 12, 0.0),
-(11, 'Network Devices', NULL, TRUE, 'STRAIGHT_LINE', 36, 1000.0),
-(12, 'Mobile Devices', NULL, TRUE, 'STRAIGHT_LINE', 24, 2000.0),
-(13, 'Facilities & Tools', NULL, TRUE, 'STRAIGHT_LINE', 60, 5000.0),
-(14, 'Vehicles', NULL, TRUE, 'STRAIGHT_LINE', 84, 50000.0),
-(15, 'Cloud Compute / VMs', 10, TRUE, 'NONE', 12, 0.0),
-(16, 'Cloud Storage / Databases', 10, TRUE, 'NONE', 12, 0.0),
-(17, 'Routers & Gateways', 11, TRUE, 'STRAIGHT_LINE', 48, 1000.0),
-(18, 'Network Switches', 11, TRUE, 'STRAIGHT_LINE', 48, 1500.0),
-(19, 'Access Points', 11, TRUE, 'STRAIGHT_LINE', 36, 500.0),
-(20, 'Smartphones', 12, TRUE, 'STRAIGHT_LINE', 24, 3000.0),
-(21, 'Tablets & iPads', 12, TRUE, 'STRAIGHT_LINE', 36, 4000.0),
-(22, 'Power / UPS Systems', 13, TRUE, 'STRAIGHT_LINE', 60, 2000.0),
-(23, 'Projectors & AV', 13, TRUE, 'STRAIGHT_LINE', 48, 3000.0),
-(24, 'Company Fleet Cars', 14, TRUE, 'STRAIGHT_LINE', 84, 50000.0)
-ON DUPLICATE KEY UPDATE name=VALUES(name);
+INSERT INTO asset_categories (id, name, code, sort_order, parent_category_id, active, depreciation_method, useful_life_months, salvage_value) VALUES
+(1, 'Hardware', 'HDW', 1, NULL, TRUE, 'STRAIGHT_LINE', 36, 5000.0),
+(2, 'Software Licenses', 'SFT', 2, NULL, TRUE, 'NONE', 12, 0.0),
+(3, 'Peripherals', 'PER', 3, NULL, TRUE, 'STRAIGHT_LINE', 24, 500.0),
+(4, 'Office Furniture', 'FUR', 4, NULL, TRUE, 'STRAIGHT_LINE', 60, 2000.0),
+(5, 'Laptops', 'LAP', 1, 1, TRUE, 'STRAIGHT_LINE', 36, 10000.0),
+(6, 'Desktops', 'DSK', 2, 1, TRUE, 'STRAIGHT_LINE', 48, 8000.0),
+(7, 'Monitors', 'MON', 3, 1, TRUE, 'STRAIGHT_LINE', 36, 2000.0),
+(8, 'Keyboards & Mice', 'KBM', 1, 3, TRUE, 'STRAIGHT_LINE', 24, 300.0),
+(9, 'Ergonomic Chairs', 'ECH', 1, 4, TRUE, 'STRAIGHT_LINE', 60, 1500.0),
+(10, 'Cloud Infrastructure', 'CLD', 5, NULL, TRUE, 'NONE', 12, 0.0),
+(11, 'Network Devices', 'NET', 6, NULL, TRUE, 'STRAIGHT_LINE', 36, 1000.0),
+(12, 'Mobile Devices', 'MOB', 7, NULL, TRUE, 'STRAIGHT_LINE', 24, 2000.0),
+(13, 'Facilities & Tools', 'FAC', 8, NULL, TRUE, 'STRAIGHT_LINE', 60, 5000.0),
+(14, 'Vehicles', 'VEH', 9, NULL, TRUE, 'STRAIGHT_LINE', 84, 50000.0),
+(15, 'Cloud Compute / VMs', 'CVM', 1, 10, TRUE, 'NONE', 12, 0.0),
+(16, 'Cloud Storage / Databases', 'CDB', 2, 10, TRUE, 'NONE', 12, 0.0),
+(17, 'Routers & Gateways', 'RTG', 1, 11, TRUE, 'STRAIGHT_LINE', 48, 1000.0),
+(18, 'Network Switches', 'NSW', 2, 11, TRUE, 'STRAIGHT_LINE', 48, 1500.0),
+(19, 'Access Points', 'NAP', 3, 11, TRUE, 'STRAIGHT_LINE', 36, 500.0),
+(20, 'Smartphones', 'MSP', 1, 12, TRUE, 'STRAIGHT_LINE', 24, 3000.0),
+(21, 'Tablets & iPads', 'MIP', 2, 12, TRUE, 'STRAIGHT_LINE', 36, 4000.0),
+(22, 'Power / UPS Systems', 'UPS', 1, 13, TRUE, 'STRAIGHT_LINE', 60, 2000.0),
+(23, 'Projectors & AV', 'AVP', 2, 13, TRUE, 'STRAIGHT_LINE', 48, 3000.0),
+(24, 'Company Fleet Cars', 'CAR', 1, 14, TRUE, 'STRAIGHT_LINE', 84, 50000.0),
+(35, 'SaaS & Cloud Subscriptions', 'SAS', 1, 2, TRUE, 'NONE', 12, 0.0),
+(36, 'Productivity & Office Suites', 'OFF', 2, 2, TRUE, 'NONE', 12, 0.0),
+(37, 'Developer Tools & IDEs', 'DEV', 3, 2, TRUE, 'NONE', 12, 0.0),
+(38, 'Security & Antivirus', 'SEC', 4, 2, TRUE, 'NONE', 12, 0.0),
+(39, 'Operating Systems', 'OPS', 5, 2, TRUE, 'NONE', 12, 0.0),
+(40, 'Design & Multimedia', 'DSN', 6, 2, TRUE, 'NONE', 12, 0.0)
+ON DUPLICATE KEY UPDATE name=VALUES(name), code=VALUES(code), sort_order=VALUES(sort_order);
 
 -- -----------------------------------------------------------------------------
 -- Seed Asset Category Schemas (Dynamic attribute schemas)

@@ -35,6 +35,12 @@ private String value;
     @Column(name = "show_in_inventory", nullable = false)
     private Boolean showInInventory; // Removed inline default to allow partial updates
 
+    @Column(name = "field_key", length = 60)
+    private String fieldKey;
+
+    @Column(name = "is_core")
+    private Boolean isCore = false;
+
     public AssetDropdownOption(String type, String value) {
         this.type = type;
         this.value = value;

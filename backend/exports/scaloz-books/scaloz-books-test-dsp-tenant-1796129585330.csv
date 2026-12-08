@@ -1,0 +1,2 @@
+event_id,tenant_id,event_type,document_type,document_number,idempotency_key,exported_at,payload_json
+2,"test-dsp-tenant-1796129585330","ASSET_WRITEOFF_POSTED","DISPOSAL","DSP-2026-0001","WRITEOFF-DSP-2026-0001-1796129585735",2026-12-01T18:23:05.803255900,"{""cost"":50000.00,""nbv"":5000.00,""disposalType"":""Sale to scrap dealer"",""gainLoss"":-800.00,""disposalNumber"":""DSP-2026-0001"",""accumDep"":45000.00,""disposalDate"":""2026-12-01"",""saleProceeds"":4200.00}"

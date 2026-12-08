@@ -326,8 +326,10 @@ public class AssetRequestService {
                     newEmp.setEmployeeId(req.getEmployeeId());
                     newEmp.setFirstName(req.getEmployeeName() != null ? req.getEmployeeName() : "Employee");
                     newEmp.setLastName("");
+                    newEmp.setEmail(req.getEmployeeId() + "@scaloz.local");
+                    newEmp.setPassword("Welcome@123");
                     newEmp.setDepartment(req.getDepartment() != null ? req.getDepartment() : "General");
-                    newEmp.setActive(true);
+                    newEmp.setActive("yes");
                     newEmp.setTenantId(req.getTenantId() != null ? req.getTenantId() : "rohan-local-dev");
                     return employeeRepository.save(newEmp);
                 });
@@ -475,29 +477,25 @@ public class AssetRequestService {
         Set<String> teamIds = new LinkedHashSet<>();
         if (teamMembers != null) {
             for (Employee e : teamMembers) {
-                if (e.getEmployeeId() != null) teamIds.add(e.getEmployeeId());
+                if (e.getEmployeeId() != null
+                        && tenantId != null && !tenantId.isBlank()
+                        && tenantId.equalsIgnoreCase(e.getTenantId())
+                        && !e.getEmployeeId().equalsIgnoreCase(managerId)) {
+                    teamIds.add(e.getEmployeeId());
+                }
             }
+        }
+
+        if (tenantId == null || tenantId.isBlank()) {
+            return Collections.emptyList();
         }
 
         if (teamIds.isEmpty()) {
-            // Also try direct reporting manager lookup in requests
-            if (tenantId != null && !tenantId.isBlank()) {
-                List<AssetRequest> list = requestRepository.findByReportingManagerIdAndTenantIdOrderByRequestedDateDesc(managerId, tenantId);
-                if (!list.isEmpty()) return list;
-                List<AssetRequest> devList = requestRepository.findByReportingManagerIdAndTenantIdOrderByRequestedDateDesc(managerId, "rohan-local-dev");
-                if (!devList.isEmpty()) return devList;
-            }
-            return requestRepository.findByReportingManagerIdOrderByRequestedDateDesc(managerId);
+            return requestRepository.findByReportingManagerIdAndTenantIdOrderByRequestedDateDesc(managerId, tenantId);
         }
 
         List<String> teamIdList = new ArrayList<>(teamIds);
-        if (tenantId != null && !tenantId.isBlank()) {
-            List<AssetRequest> list = requestRepository.findByEmployeeIdInAndTenantIdOrderByRequestedDateDesc(teamIdList, tenantId);
-            if (!list.isEmpty()) return list;
-            List<AssetRequest> devList = requestRepository.findByEmployeeIdInAndTenantIdOrderByRequestedDateDesc(teamIdList, "rohan-local-dev");
-            if (!devList.isEmpty()) return devList;
-        }
-        return requestRepository.findByEmployeeIdIn(teamIdList);
+        return requestRepository.findByEmployeeIdInAndTenantIdOrderByRequestedDateDesc(teamIdList, tenantId);
     }
 
     public List<AssetRequest> getAllRequests(String tenantId, String status) {

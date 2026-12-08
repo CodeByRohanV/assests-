@@ -1,0 +1,2 @@
+event_id,tenant_id,event_type,document_type,document_number,idempotency_key,exported_at,payload_json
+1,"test-dep-tenant-1796055355294","ASSET_DEPRECIATION_RUN","DEPRECIATION_RUN","DEP-2026-5695","DEP_RUN_1",2026-11-30T21:46:21.144002500,"{""financialYear"":""2026-27"",""totalCharge"":8600000.00,""periodMonth"":10,""runNumber"":""DEP-2026-5695"",""assetCount"":2486,""legalEntity"":""Orion Technologies Pvt Ltd""}"

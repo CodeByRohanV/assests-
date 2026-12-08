@@ -20,7 +20,7 @@ public class AssetAuditService {
         log.setActionType(actionType);
         log.setAssetId(assetId);
         log.setAssetTag(assetTag);
-        log.setUserId(userId);
+        log.setUserId((userId != null && !userId.trim().isEmpty()) ? userId.trim() : "SYSTEM");
         log.setOldValue(oldValue);
         log.setNewValue(newValue);
         log.setTimestamp(LocalDateTime.now());
@@ -46,7 +46,6 @@ public class AssetAuditService {
     public void deleteAuditLog(Long logId, String userId) {
         AssetAuditLog log = auditLogRepository.findById(logId)
                 .orElseThrow(() -> new RuntimeException("Audit log not found"));
-        
 
         auditLogRepository.delete(log);
     }

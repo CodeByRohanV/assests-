@@ -112,6 +112,9 @@ public class AssetAllocationService {
         
         asset.setDynamicValues(currentDynamicValues);
         asset.setStatus("ALLOCATED");
+        if (allocation.getConditionAtIssue() != null && !allocation.getConditionAtIssue().isBlank()) {
+            asset.setConditionAtStock(allocation.getConditionAtIssue());
+        }
         
         // Prevent validation errors on legacy assets with missing tags
         if (asset.getAssetTag() == null || asset.getAssetTag().trim().isEmpty()) {
@@ -129,6 +132,7 @@ public class AssetAllocationService {
         allocation.setAllocationId(generateAllocationId());
         allocation.setAllocationDate(LocalDate.now());
         allocation.setApprovedBy(userId); // Set the allocator ID
+        allocation.setAcknowledgementStatus(AssetAllocation.AcknowledgementStatus.PENDING);
         allocation.setActive(true);
 
         if (issuedImageBase64 != null && !issuedImageBase64.isEmpty()) {
@@ -359,6 +363,7 @@ public class AssetAllocationService {
                 "ALLOCATION DELETED - Asset returned to stock");
     }
 
+    @Transactional
     public AssetAllocation acknowledgeAllocation(Long assetId) {
         // Use state machine to transition to ACCEPTED
         AssetMaster asset = stateMachineService.transitionState(assetId, com.register.example.entity.AssetLifecycleState.ACCEPTED);
@@ -369,6 +374,7 @@ public class AssetAllocationService {
         }
         AssetAllocation allocation = allocList.get(0);
 
+        allocation.setAcknowledgementStatus(AssetAllocation.AcknowledgementStatus.ACKNOWLEDGED);
         allocation.setAcknowledgementTimestamp(java.time.LocalDateTime.now());
         
         // Sync dynamic values to indicate it's fully allocated/accepted for backward compatibility
@@ -383,7 +389,13 @@ public class AssetAllocationService {
         asset.setDynamicValues(currentDynamicValues);
         assetMasterRepository.save(asset);
 
-        return allocationRepository.save(allocation);
+        AssetAllocation saved = allocationRepository.save(allocation);
+
+        String empId = allocation.getEmployee() != null ? allocation.getEmployee().getEmployeeId() : "EMPLOYEE";
+        auditService.log("ACKNOWLEDGE", asset.getId(), asset.getAssetTag(), empId,
+                "PENDING_ACCEPTANCE", "ACCEPTED - Asset receipt acknowledged");
+
+        return saved;
     }
 
     private String generateAllocationId() {

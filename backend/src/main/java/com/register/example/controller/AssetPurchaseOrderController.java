@@ -23,8 +23,12 @@ public class AssetPurchaseOrderController {
     private AssetPurchaseOrderItemRepository poItemRepository;
 
     @GetMapping
-    public List<Map<String, Object>> getAllPurchaseOrders() {
-        return poRepository.findAll().stream().map(po -> {
+    public List<Map<String, Object>> getAllPurchaseOrders(jakarta.servlet.http.HttpServletRequest request) {
+        String tenantId = (String) request.getAttribute("X-Tenant-ID");
+        if (tenantId == null || tenantId.isBlank()) {
+            return java.util.Collections.emptyList();
+        }
+        return poRepository.findByTenantId(tenantId).stream().map(po -> {
             Map<String, Object> map = new java.util.HashMap<>();
             map.put("id", po.getId());
             map.put("poNumber", po.getPoNumber());
@@ -52,9 +56,14 @@ public class AssetPurchaseOrderController {
 
     @PostMapping
     @org.springframework.transaction.annotation.Transactional
-    public ResponseEntity<?> createPurchaseOrder(@RequestBody Map<String, Object> payload) {
+    public ResponseEntity<?> createPurchaseOrder(@RequestBody Map<String, Object> payload, jakarta.servlet.http.HttpServletRequest request) {
         try {
+            String tenantId = (String) request.getAttribute("X-Tenant-ID");
+            if (tenantId == null || tenantId.isBlank()) {
+                return ResponseEntity.badRequest().body("Tenant ID is required.");
+            }
             AssetPurchaseOrder po = new AssetPurchaseOrder();
+            po.setTenantId(tenantId);
             
             // Auto-generate PO Number
             po.setPoNumber("PO-" + System.currentTimeMillis());
@@ -112,25 +121,50 @@ public class AssetPurchaseOrderController {
     }
 
     @PutMapping("/{id}/status")
-    public ResponseEntity<AssetPurchaseOrder> updateStatus(@PathVariable Long id, @RequestBody Map<String, String> payload) {
-        return poRepository.findById(id).map(po -> {
+    public ResponseEntity<AssetPurchaseOrder> updateStatus(@PathVariable Long id, @RequestBody Map<String, String> payload, jakarta.servlet.http.HttpServletRequest request) {
+        String tenantId = (String) request.getAttribute("X-Tenant-ID");
+        if (tenantId == null || tenantId.isBlank()) {
+            return ResponseEntity.notFound().build();
+        }
+        return poRepository.findById(id)
+                .filter(po -> tenantId.equalsIgnoreCase(po.getTenantId()))
+                .map(po -> {
             po.setStatus(payload.get("status"));
             return ResponseEntity.ok(poRepository.save(po));
         }).orElse(ResponseEntity.notFound().build());
     }
 
     @GetMapping("/{id}/items")
-    public List<AssetPurchaseOrderItem> getPurchaseOrderItems(@PathVariable Long id) {
-        return poItemRepository.findByPurchaseOrderId(id);
+    public List<AssetPurchaseOrderItem> getPurchaseOrderItems(@PathVariable Long id, jakarta.servlet.http.HttpServletRequest request) {
+        String tenantId = (String) request.getAttribute("X-Tenant-ID");
+        if (tenantId == null || tenantId.isBlank()) {
+            return java.util.Collections.emptyList();
+        }
+        return poRepository.findById(id)
+                .filter(po -> tenantId.equalsIgnoreCase(po.getTenantId()))
+                .map(po -> poItemRepository.findByPurchaseOrderId(id))
+                .orElse(java.util.Collections.emptyList());
     }
 
     @PostMapping("/{poId}/items/{itemId}/receive")
     public ResponseEntity<AssetPurchaseOrderItem> receiveItem(
             @PathVariable Long poId, 
             @PathVariable Long itemId, 
-            @RequestBody Map<String, Integer> payload) {
-        
-        return poItemRepository.findById(itemId).map(item -> {
+            @RequestBody Map<String, Integer> payload,
+            jakarta.servlet.http.HttpServletRequest request) {
+        String tenantId = (String) request.getAttribute("X-Tenant-ID");
+        if (tenantId == null || tenantId.isBlank()) {
+            return ResponseEntity.notFound().build();
+        }
+        boolean ownsPo = poRepository.findById(poId)
+                .map(po -> tenantId.equalsIgnoreCase(po.getTenantId()))
+                .orElse(false);
+        if (!ownsPo) {
+            return ResponseEntity.notFound().build();
+        }
+        return poItemRepository.findById(itemId)
+                .filter(item -> poId.equals(item.getPurchaseOrderId()))
+                .map(item -> {
             Integer currentReceived = item.getReceivedQuantity() != null ? item.getReceivedQuantity() : 0;
             Integer receivedNow = payload.get("quantityToReceive");
             if (receivedNow == null) receivedNow = 0;

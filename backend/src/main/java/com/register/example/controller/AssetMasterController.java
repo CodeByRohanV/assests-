@@ -11,6 +11,7 @@ import java.util.List;
 import java.util.Map;
 
 import org.springframework.security.access.prepost.PreAuthorize;
+
 @RestController
 // @PreAuthorize("@assetSecurity.hasRole('ADMIN', 'IT_ADMIN')")
 @RequestMapping("/api/assets")
@@ -61,10 +62,12 @@ public class AssetMasterController {
     }
 
     @PostMapping("/import")
-    public ResponseEntity<Object> importAssets(@RequestParam("file") org.springframework.web.multipart.MultipartFile file,
+    public ResponseEntity<Object> importAssets(
+            @RequestParam("file") org.springframework.web.multipart.MultipartFile file,
             @RequestParam String userId) {
         try {
-            return assetBulkService.importAssets(file, userId);
+            String tenantId = (String) servletRequest.getAttribute("X-Tenant-ID");
+            return assetBulkService.importAssets(file, userId, tenantId);
         } catch (Exception e) {
             return ResponseEntity.status(500).body("Import failed: " + e.getMessage());
         }
@@ -75,30 +78,47 @@ public class AssetMasterController {
             @RequestParam(required = false) String userId,
             @RequestParam(required = false) String viewContext,
             @RequestParam(required = false) Boolean isManager,
-            @RequestParam(required = false) Boolean isITAdmin) {
+            @RequestParam(required = false) Boolean isITAdmin,
+            @RequestParam(required = false) String status,
+            @RequestParam(required = false) String idle) {
 
         // Extract tenant from JWT-injected request attribute
         String tenantId = (String) servletRequest.getAttribute("X-Tenant-ID");
 
         if (viewContext == null) {
+            if (idle != null && !idle.isBlank()) {
+                List<AssetMaster> idleAssets = assetMasterService.getIdleAssetsByBand(tenantId, idle);
+                return ResponseEntity.ok(idleAssets);
+            }
             List<AssetMaster> assets = assetMasterService.getAllAssets(tenantId);
             return ResponseEntity.ok(assets);
         }
 
         List<AssetMaster> assets = assetMasterService.getAssetsForUserContext(
-            userId,
-            viewContext,
-            isManager != null ? isManager : false,
-            isITAdmin != null ? isITAdmin : false,
-            tenantId
-        );
+                userId,
+                viewContext,
+                isManager != null ? isManager : false,
+                isITAdmin != null ? isITAdmin : false,
+                tenantId);
         return ResponseEntity.ok(assets);
     }
 
+    @GetMapping("/disposed")
+    public ResponseEntity<List<AssetMaster>> getDisposedAssets() {
+        String tenantId = (String) servletRequest.getAttribute("X-Tenant-ID");
+        List<AssetMaster> assets = assetMasterService.getDisposedAssets(tenantId);
+        return ResponseEntity.ok(assets != null ? assets : java.util.Collections.emptyList());
+    }
+
     @GetMapping("/employee/{employeeId}")
-    public ResponseEntity<List<EmployeeAssetDTO>> getAssetsByEmployeeId(@PathVariable String employeeId) {
+    public ResponseEntity<?> getAssetsByEmployeeId(@PathVariable String employeeId) {
+        ResponseEntity<?> authError = teamSecurityHelper.authorizeEmployeeAssetsAccess(
+                employeeId, servletRequest, employeeRepository, orgChartRepository);
+        if (authError != null) {
+            return authError;
+        }
         try {
-            String tenantId = (String) servletRequest.getAttribute("X-Tenant-ID");
+            String tenantId = teamSecurityHelper.getVerifiedTenantId(servletRequest);
             List<EmployeeAssetDTO> assets = assetMasterService.getAssetsByEmployeeId(employeeId, tenantId);
             return ResponseEntity.ok(assets != null ? assets : java.util.Collections.emptyList());
         } catch (Exception e) {
@@ -110,72 +130,20 @@ public class AssetMasterController {
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     private com.register.example.repository.OrgChartRepository orgChartRepository;
 
+    @org.springframework.beans.factory.annotation.Autowired
+    private com.register.example.service.TeamSecurityHelper teamSecurityHelper;
+
     @org.springframework.transaction.annotation.Transactional(readOnly = true)
     @GetMapping("/team/{managerId}")
     public ResponseEntity<?> getTeamAssets(@PathVariable String managerId) {
-        String tenantId = (String) servletRequest.getAttribute("X-Tenant-ID");
-        java.util.Set<String> mgrAliases = new java.util.LinkedHashSet<>();
-        if (managerId != null && !managerId.isBlank()) {
-            String mId = managerId.trim();
-            mgrAliases.add(mId);
-            mgrAliases.add(mId.toLowerCase());
-            if (mId.contains("_")) {
-                String s = mId.substring(mId.lastIndexOf("_") + 1);
-                mgrAliases.add(s);
-                mgrAliases.add(s.toLowerCase());
-            }
-            if (mId.contains("-")) {
-                String s = mId.substring(mId.lastIndexOf("-") + 1);
-                mgrAliases.add(s);
-                mgrAliases.add(s.toLowerCase());
-            }
-            if (tenantId != null && !tenantId.isBlank()) {
-                mgrAliases.add(tenantId + "_" + mId);
-                mgrAliases.add(tenantId + "-" + mId);
-                if (mId.contains("_")) {
-                    String s = mId.substring(mId.lastIndexOf("_") + 1);
-                    mgrAliases.add(tenantId + "_" + s);
-                }
-            }
+        com.register.example.service.TeamSecurityHelper.TeamAuthContext ctx =
+                teamSecurityHelper.authorizeTeamAccess(managerId, servletRequest, employeeRepository);
+        if (ctx.errorResponse != null) {
+            return ctx.errorResponse;
         }
 
-        List<com.register.example.entity.Employee> teamMembers = employeeRepository.findByAssignedManagerIdIn(mgrAliases);
-        java.util.Map<String, com.register.example.entity.Employee> memberMap = new java.util.LinkedHashMap<>();
-        if (teamMembers != null) {
-            for (com.register.example.entity.Employee e : teamMembers) {
-                if (e.getEmployeeId() != null) {
-                    memberMap.put(e.getEmployeeId(), e);
-                }
-            }
-        }
-
-        if (orgChartRepository != null) {
-            try {
-                List<com.register.example.entity.OrgChart> oReportees = orgChartRepository.findByReportingManagerIdIn(mgrAliases);
-                if (oReportees != null) {
-                    for (com.register.example.entity.OrgChart o : oReportees) {
-                        if (o.getEmployeeId() != null && !memberMap.containsKey(o.getEmployeeId())) {
-                            java.util.Optional<com.register.example.entity.Employee> empOpt = employeeRepository.findByEmployeeId(o.getEmployeeId());
-                            if (empOpt.isPresent()) {
-                                memberMap.put(o.getEmployeeId(), empOpt.get());
-                            } else {
-                                com.register.example.entity.Employee mockEmp = new com.register.example.entity.Employee();
-                                mockEmp.setEmployeeId(o.getEmployeeId());
-                                mockEmp.setFirstName(o.getFirstName());
-                                mockEmp.setLastName(o.getLastName());
-                                mockEmp.setEmail(o.getEmail());
-                                mockEmp.setDesignation(o.getDesignation());
-                                mockEmp.setRole(o.getDesignation());
-                                mockEmp.setDepartment(o.getDepartment());
-                                memberMap.put(o.getEmployeeId(), mockEmp);
-                            }
-                        }
-                    }
-                }
-            } catch (Exception ignored) {}
-        }
-
-        List<com.register.example.entity.Employee> allMembers = new java.util.ArrayList<>(memberMap.values());
+        List<com.register.example.entity.Employee> allMembers =
+                teamSecurityHelper.resolveDirectReports(ctx, employeeRepository, orgChartRepository, false);
         if (allMembers.isEmpty()) {
             return ResponseEntity.ok(java.util.Collections.emptyMap());
         }
@@ -184,15 +152,8 @@ public class AssetMasterController {
                 .map(com.register.example.entity.Employee::getEmployeeId)
                 .collect(java.util.stream.Collectors.toList());
 
-        List<AssetMaster> teamAssets;
-        if (tenantId != null && !tenantId.isBlank()) {
-            teamAssets = assetMasterRepository.findByAssignedToEmployee_EmployeeIdInAndActiveTrueAndTenantId(teamEmployeeIds, tenantId);
-        } else {
-            teamAssets = assetMasterRepository.findByAssignedToEmployee_EmployeeIdInAndActiveTrue(teamEmployeeIds);
-        }
-        if ((teamAssets == null || teamAssets.isEmpty()) && tenantId != null && !tenantId.isBlank()) {
-            teamAssets = assetMasterRepository.findByAssignedToEmployee_EmployeeIdInAndActiveTrue(teamEmployeeIds);
-        }
+        List<AssetMaster> teamAssets = assetMasterRepository
+                .findByAssignedToEmployee_EmployeeIdInAndActiveTrueAndTenantId(teamEmployeeIds, ctx.tenantId);
         if (teamAssets == null) {
             teamAssets = java.util.Collections.emptyList();
         }
@@ -208,37 +169,50 @@ public class AssetMasterController {
                     String modelName = null;
                     if (a.getDynamicValues() != null) {
                         modelName = a.getDynamicValues().get("Asset Model Name");
-                        if (modelName == null) modelName = a.getDynamicValues().get("Asset Model");
-                        if (modelName == null) modelName = a.getDynamicValues().get("Model");
-                        if (modelName == null) modelName = a.getDynamicValues().get("Asset Name");
+                        if (modelName == null)
+                            modelName = a.getDynamicValues().get("Asset Model");
+                        if (modelName == null)
+                            modelName = a.getDynamicValues().get("Model");
+                        if (modelName == null)
+                            modelName = a.getDynamicValues().get("Asset Name");
                     }
                     dto.setAssetName(modelName);
-                    dto.setWarrantyTill(a.getDynamicValues() != null ? a.getDynamicValues().get("Warranty Expiration Date") : null);
+                    dto.setWarrantyTill(
+                            a.getDynamicValues() != null ? a.getDynamicValues().get("Warranty Expiration Date") : null);
                     dto.setCondition(a.getConditionAtStock());
-                    dto.setDynamicValues(a.getDynamicValues());
-                    dto.setTechnicalSpecs(a.getTechnicalSpecs());
+                    dto.setDynamicValues(teamSecurityHelper.allowListedDynamicValues(a.getDynamicValues()));
+                    dto.setTechnicalSpecs(teamSecurityHelper.sanitizeTechnicalSpecs(a.getTechnicalSpecs()));
                     dto.setHasOpenIssue(false);
-                    dto.setAssignedToName(a.getAssignedToEmployee() != null ? (a.getAssignedToEmployee().getFirstName() + " " + a.getAssignedToEmployee().getLastName()).trim() : "Unknown");
-                    dto.setAssignedToId(a.getAssignedToEmployee() != null ? a.getAssignedToEmployee().getEmployeeId() : null);
+                    dto.setAssignedToName(a.getAssignedToEmployee() != null
+                            ? (a.getAssignedToEmployee().getFirstName() + " " + a.getAssignedToEmployee().getLastName())
+                                    .trim()
+                            : "Unknown");
+                    dto.setAssignedToId(
+                            a.getAssignedToEmployee() != null ? a.getAssignedToEmployee().getEmployeeId() : null);
 
                     try {
-                        java.util.List<com.register.example.entity.AssetAllocation> activeAllocations = allocationRepository.findByAssetAndActiveTrue(a);
+                        java.util.List<com.register.example.entity.AssetAllocation> activeAllocations = allocationRepository
+                                .findByAssetAndActiveTrue(a);
                         if (!activeAllocations.isEmpty()) {
                             com.register.example.entity.AssetAllocation allocation = activeAllocations.get(0);
                             dto.setAssignedDate(allocation.getAllocationDate());
                             dto.setAcknowledgementTimestamp(allocation.getAcknowledgementTimestamp());
                         }
-                    } catch (Exception ignored) {}
+                    } catch (Exception ignored) {
+                    }
 
                     return dto;
                 })
                 .collect(java.util.stream.Collectors.toList());
 
-        // Initialize map with all team members so even those without assets are included
+        // Initialize map with all team members so even those without assets are
+        // included
         Map<String, List<EmployeeAssetDTO>> groupedByEmployee = new java.util.HashMap<>();
         for (com.register.example.entity.Employee member : allMembers) {
-            String name = ((member.getFirstName() != null ? member.getFirstName() : "") + " " + (member.getLastName() != null ? member.getLastName() : "")).trim();
-            if (name.isEmpty()) name = member.getEmployeeId();
+            String name = ((member.getFirstName() != null ? member.getFirstName() : "") + " "
+                    + (member.getLastName() != null ? member.getLastName() : "")).trim();
+            if (name.isEmpty())
+                name = member.getEmployeeId();
             groupedByEmployee.put(name, new java.util.ArrayList<>());
         }
 
@@ -262,7 +236,8 @@ public class AssetMasterController {
     }
 
     @PostMapping
-    public ResponseEntity<Object> createAsset(@RequestBody com.register.example.payload.AssetMasterDTO assetDto, @RequestParam String userId) {
+    public ResponseEntity<Object> createAsset(@RequestBody com.register.example.payload.AssetMasterDTO assetDto,
+            @RequestParam String userId) {
         AssetMaster asset = convertToEntity(assetDto);
         // Stamp the tenantId from the JWT so assets are scoped to the creating tenant
         String tenantId = (String) servletRequest.getAttribute("X-Tenant-ID");
@@ -278,7 +253,8 @@ public class AssetMasterController {
     }
 
     @PutMapping("/{id}")
-    public ResponseEntity<AssetMaster> updateAsset(@PathVariable Long id, @RequestBody com.register.example.payload.AssetMasterDTO assetDto,
+    public ResponseEntity<AssetMaster> updateAsset(@PathVariable Long id,
+            @RequestBody com.register.example.payload.AssetMasterDTO assetDto,
             @RequestParam String userId) {
         logger.info("Controller: Received PUT request for asset ID: {} from user: {}", id, userId);
         AssetMaster asset = convertToEntity(assetDto);
@@ -348,6 +324,8 @@ public class AssetMasterController {
         entity.setCreatedBy(dto.getCreatedBy());
         entity.setSourceSystem(dto.getSourceSystem());
         entity.setExternalAssetId(dto.getExternalAssetId());
+        entity.setPurchaseDate(dto.getPurchaseDate());
+        entity.setWarrantyEndDate(dto.getWarrantyEndDate());
         if (dto.getCreationMode() != null) {
             try {
                 entity.setCreationMode(AssetMaster.CreationMode.valueOf(dto.getCreationMode()));
@@ -388,17 +366,61 @@ public class AssetMasterController {
     }
 
     @PostMapping("/{id}/dispose")
-    public ResponseEntity<AssetMaster> disposeAsset(
+    public ResponseEntity<?> disposeAsset(
             @PathVariable Long id,
-            @RequestBody Map<String, String> payload,
-            @RequestParam String userId) {
+            @RequestBody(required = false) Map<String, Object> payload,
+            @RequestParam(required = false) String userId) {
         try {
-            AssetMaster updatedAsset = assetStateMachineService.transitionState(id, com.register.example.entity.AssetLifecycleState.DISPOSED);
+            String method = payload != null && payload.get("method") != null
+                    ? String.valueOf(payload.get("method")).trim()
+                    : "";
+            String reason = payload != null && payload.get("reason") != null
+                    ? String.valueOf(payload.get("reason")).trim()
+                    : "";
+            String notes = payload != null && payload.get("notes") != null ? String.valueOf(payload.get("notes")).trim()
+                    : null;
+
+            if (method.isEmpty()) {
+                return ResponseEntity.badRequest().body(Map.of("message", "Disposal method is required"));
+            }
+            if (reason.isEmpty()) {
+                return ResponseEntity.badRequest().body(Map.of("message", "Disposal reason is required"));
+            }
+
+            java.math.BigDecimal disposalValue = null;
+            if (payload != null && payload.get("disposalValue") != null
+                    && !String.valueOf(payload.get("disposalValue")).trim().isEmpty()) {
+                try {
+                    disposalValue = new java.math.BigDecimal(String.valueOf(payload.get("disposalValue")).trim());
+                } catch (NumberFormatException ex) {
+                    return ResponseEntity.badRequest().body(Map.of("message", "Invalid sale value"));
+                }
+            }
+            if ("SOLD".equalsIgnoreCase(method)
+                    && (disposalValue == null || disposalValue.compareTo(java.math.BigDecimal.ZERO) <= 0)) {
+                return ResponseEntity.badRequest()
+                        .body(Map.of("message", "Sale value is required when disposal method is Sold"));
+            }
+
+            java.time.LocalDate disposalDate = null;
+            if (payload != null && payload.get("disposalDate") != null
+                    && !String.valueOf(payload.get("disposalDate")).trim().isEmpty()) {
+                try {
+                    disposalDate = java.time.LocalDate.parse(String.valueOf(payload.get("disposalDate")).trim());
+                } catch (Exception ex) {
+                    return ResponseEntity.badRequest().body(Map.of("message", "Invalid disposal date"));
+                }
+            }
+
+            String actor = (userId != null && !userId.trim().isEmpty()) ? userId.trim() : "ADMIN";
+            AssetMaster updatedAsset = assetStateMachineService.disposeAsset(
+                    id, method, reason, notes, disposalValue, disposalDate, actor);
             return ResponseEntity.ok(updatedAsset);
         } catch (IllegalStateException e) {
-            return ResponseEntity.badRequest().build();
+            return ResponseEntity.badRequest().body(Map.of("message", e.getMessage()));
         } catch (IllegalArgumentException e) {
-            return ResponseEntity.notFound().build();
+            return ResponseEntity.status(org.springframework.http.HttpStatus.NOT_FOUND)
+                    .body(Map.of("message", e.getMessage()));
         }
     }
 
@@ -408,7 +430,8 @@ public class AssetMasterController {
             @RequestBody(required = false) Map<String, String> payload,
             @RequestParam String userId) {
         try {
-            AssetMaster updatedAsset = assetStateMachineService.transitionState(id, com.register.example.entity.AssetLifecycleState.ARCHIVED);
+            AssetMaster updatedAsset = assetStateMachineService.transitionState(id,
+                    com.register.example.entity.AssetLifecycleState.ARCHIVED);
             return ResponseEntity.ok(updatedAsset);
         } catch (IllegalStateException e) {
             return ResponseEntity.badRequest().build();
@@ -417,8 +440,3 @@ public class AssetMasterController {
         }
     }
 }
-
-
-
-
-

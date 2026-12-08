@@ -1,0 +1,217 @@
+[
+  {
+    "name": "Hardware",
+    "code": "HDW",
+    "isActive": true,
+    "sortOrder": 1,
+    "metadata": {
+      "datesAsked": ["warranty"],
+      "trackingMode": "each",
+      "defaultUsefulLifeYears": 3
+    },
+    "subCategories": [
+      { "name": "Laptops", "code": "LAP", "sortOrder": 1 },
+      { "name": "Desktops & Workstations", "code": "DSK", "sortOrder": 2 },
+      { "name": "Monitors & Displays", "code": "MON", "sortOrder": 3 },
+      { "name": "Tablets & iPads", "code": "TAB", "sortOrder": 4 },
+      { "name": "Mobile Phones", "code": "MOB", "sortOrder": 5 },
+      { "name": "Docking Stations", "code": "DCK", "sortOrder": 6 }
+    ]
+  },
+  {
+    "name": "Data Center & Infrastructure",
+    "code": "INF",
+    "isActive": true,
+    "sortOrder": 2,
+    "metadata": {
+      "datesAsked": ["warranty", "service"],
+      "trackingMode": "each",
+      "defaultUsefulLifeYears": 5
+    },
+    "subCategories": [
+      { "name": "Rack & Blade Servers", "code": "SRV", "sortOrder": 1 },
+      { "name": "Storage Arrays (SAN/NAS)", "code": "STG", "sortOrder": 2 },
+      { "name": "Server Racks & Cabinets", "code": "RCK", "sortOrder": 3 },
+      { "name": "Backup & Tape Systems", "code": "BKP", "sortOrder": 4 }
+    ]
+  },
+  {
+    "name": "Network & Telecom",
+    "code": "NET",
+    "isActive": true,
+    "sortOrder": 3,
+    "metadata": {
+      "datesAsked": ["warranty", "service"],
+      "trackingMode": "each",
+      "defaultUsefulLifeYears": 5
+    },
+    "subCategories": [
+      { "name": "Routers", "code": "RTR", "sortOrder": 1 },
+      { "name": "Network Switches", "code": "SWT", "sortOrder": 2 },
+      { "name": "Firewalls & Security", "code": "FWL", "sortOrder": 3 },
+      { "name": "Wireless Access Points", "code": "WAP", "sortOrder": 4 },
+      { "name": "VoIP & Conference Phones", "code": "VOP", "sortOrder": 5 },
+      { "name": "Modems & Gateways", "code": "MDM", "sortOrder": 6 }
+    ]
+  },
+  {
+    "name": "Software & SaaS",
+    "code": "SFT",
+    "isActive": true,
+    "sortOrder": 4,
+    "metadata": {
+      "datesAsked": ["licenseStart", "licenseExpiry", "seats"],
+      "trackingMode": "each",
+      "defaultUsefulLifeYears": 3
+    },
+    "subCategories": [
+      { "name": "Operating Systems", "code": "OPS", "sortOrder": 1 },
+      { "name": "Productivity Suites", "code": "PRD", "sortOrder": 2 },
+      { "name": "Security & Antivirus", "code": "SEC", "sortOrder": 3 },
+      { "name": "Developer Tools", "code": "DEV", "sortOrder": 4 },
+      { "name": "Design & Creative", "code": "DSN", "sortOrder": 5 },
+      { "name": "Business Apps (ERP/CRM)", "code": "ERP", "sortOrder": 6 },
+      { "name": "SaaS Subscriptions", "code": "SAS", "sortOrder": 7 }
+    ]
+  },
+  {
+    "name": "Cloud Infrastructure",
+    "code": "CLD",
+    "isActive": true,
+    "sortOrder": 5,
+    "metadata": {
+      "datesAsked": ["expiry"],
+      "trackingMode": "each",
+      "defaultUsefulLifeYears": null
+    },
+    "subCategories": [
+      { "name": "Cloud Compute / VMs", "code": "CVM", "sortOrder": 1 },
+      { "name": "Cloud Storage & Databases", "code": "CDB", "sortOrder": 2 },
+      { "name": "Domains & DNS", "code": "DOM", "sortOrder": 3 },
+      { "name": "SSL / TLS Certificates", "code": "SSL", "sortOrder": 4 }
+    ]
+  },
+  {
+    "name": "Workplace & AV Equipment",
+    "code": "WPT",
+    "isActive": true,
+    "sortOrder": 6,
+    "metadata": {
+      "datesAsked": ["warranty", "service"],
+      "trackingMode": "each",
+      "defaultUsefulLifeYears": 5
+    },
+    "subCategories": [
+      { "name": "Printers & Copiers", "code": "PRT", "sortOrder": 1 },
+      { "name": "Scanners", "code": "SCN", "sortOrder": 2 },
+      { "name": "Projectors & Smart Displays", "code": "PRJ", "sortOrder": 3 },
+      { "name": "Video Conferencing Systems", "code": "VCS", "sortOrder": 4 },
+      { "name": "Digital Signage", "code": "SGN", "sortOrder": 5 }
+    ]
+  },
+  {
+    "name": "Peripherals & Consumables",
+    "code": "PER",
+    "isActive": true,
+    "sortOrder": 7,
+    "metadata": {
+      "datesAsked": [],
+      "trackingMode": "quantity",
+      "defaultUsefulLifeYears": null
+    },
+    "subCategories": [
+      { "name": "Keyboards & Mice", "code": "KBM", "sortOrder": 1 },
+      { "name": "Headsets & Webcams", "code": "HDS", "sortOrder": 2 },
+      { "name": "Cables, Adapters & Chargers", "code": "CBL", "sortOrder": 3 },
+      { "name": "Batteries & Power Banks", "code": "BAT", "sortOrder": 4 },
+      { "name": "Toner, Ink & Supplies", "code": "TNR", "sortOrder": 5 }
+    ]
+  },
+  {
+    "name": "Facilities & Physical Security",
+    "code": "FAC",
+    "isActive": true,
+    "sortOrder": 8,
+    "metadata": {
+      "datesAsked": ["warranty", "service"],
+      "trackingMode": "each",
+      "defaultUsefulLifeYears": 10
+    },
+    "subCategories": [
+      { "name": "HVAC & Air Conditioners", "code": "HVC", "sortOrder": 1 },
+      { "name": "UPS & Power Backup", "code": "UPS", "sortOrder": 2 },
+      { "name": "Backup Generators", "code": "GEN", "sortOrder": 3 },
+      { "name": "CCTV & Surveillance", "code": "CTV", "sortOrder": 4 },
+      { "name": "Access Control & Biometrics", "code": "ACC", "sortOrder": 5 },
+      { "name": "Fire & Life Safety", "code": "FIR", "sortOrder": 6 }
+    ]
+  },
+  {
+    "name": "Office Furniture & Fixtures",
+    "code": "FUR",
+    "isActive": true,
+    "sortOrder": 9,
+    "metadata": {
+      "datesAsked": [],
+      "trackingMode": "each",
+      "defaultUsefulLifeYears": 10
+    },
+    "subCategories": [
+      { "name": "Desks & Workstations", "code": "DSK", "sortOrder": 1 },
+      { "name": "Ergonomic Chairs", "code": "CHR", "sortOrder": 2 },
+      { "name": "Storage & Filing Cabinets", "code": "CAB", "sortOrder": 3 },
+      { "name": "Meeting & Conference Tables", "code": "MTG", "sortOrder": 4 },
+      { "name": "Reception & Lounge Furniture", "code": "RCP", "sortOrder": 5 }
+    ]
+  },
+  {
+    "name": "Fleet & Vehicles",
+    "code": "VEH",
+    "isActive": false,
+    "sortOrder": 10,
+    "metadata": {
+      "datesAsked": ["insurance", "registration", "pollutionCert", "service"],
+      "trackingMode": "each",
+      "defaultUsefulLifeYears": 5
+    },
+    "subCategories": [
+      { "name": "Corporate Cars", "code": "CAR", "sortOrder": 1 },
+      { "name": "Two-Wheelers", "code": "TWL", "sortOrder": 2 },
+      { "name": "Commercial Vehicles", "code": "CMV", "sortOrder": 3 },
+      { "name": "Electric Vehicles", "code": "EVH", "sortOrder": 4 }
+    ]
+  },
+  {
+    "name": "Plant & Machinery",
+    "code": "MCH",
+    "isActive": false,
+    "sortOrder": 11,
+    "metadata": {
+      "datesAsked": ["service"],
+      "trackingMode": "each",
+      "defaultUsefulLifeYears": 10
+    },
+    "subCategories": [
+      { "name": "Production Machinery", "code": "PMN", "sortOrder": 1 },
+      { "name": "Lab & Testing Equipment", "code": "LAB", "sortOrder": 2 },
+      { "name": "Power & Workshop Tools", "code": "PWT", "sortOrder": 3 },
+      { "name": "Measuring Instruments", "code": "MSR", "sortOrder": 4 }
+    ]
+  },
+  {
+    "name": "Land & Buildings",
+    "code": "BLD",
+    "isActive": false,
+    "sortOrder": 12,
+    "metadata": {
+      "datesAsked": ["leaseEnd"],
+      "trackingMode": "each",
+      "defaultUsefulLifeYears": 30
+    },
+    "subCategories": [
+      { "name": "Owned Buildings & Premises", "code": "OWN", "sortOrder": 1 },
+      { "name": "Leased Office Premises", "code": "LSD", "sortOrder": 2 },
+      { "name": "Leasehold Improvements", "code": "LHI", "sortOrder": 3 }
+    ]
+  }
+]

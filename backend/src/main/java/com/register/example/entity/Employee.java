@@ -198,6 +198,14 @@ private String probationStatus;
         this.active = active;
     }
 
+    public void setActive(boolean active) {
+        this.active = active ? "yes" : "no";
+    }
+
+    public boolean isActive() {
+        return "yes".equalsIgnoreCase(this.active) || "true".equalsIgnoreCase(this.active);
+    }
+
     public String getAssignedAdminId() {
         return assignedAdminId;
     }

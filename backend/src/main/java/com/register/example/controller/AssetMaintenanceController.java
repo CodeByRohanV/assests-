@@ -1,22 +1,18 @@
 package com.register.example.controller;
 
-import com.register.example.entity.AssetMaintenance;
-import com.register.example.entity.AssetWarrantyClaim;
-import com.register.example.entity.AssetContractAssignment;
-import com.register.example.repository.AssetMaintenanceRepository;
+import com.register.example.dto.*;
+import com.register.example.entity.*;
+import com.register.example.service.AssetMaintenanceService;
+import com.register.example.service.MaintenancePlanService;
 import com.register.example.repository.AssetWarrantyClaimRepository;
-import com.register.example.repository.AssetContractAssignmentRepository;
-import com.register.example.service.AssetStateMachineService;
-import com.register.example.service.AssetAuditService;
-import com.register.example.entity.AssetLifecycleState;
+import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
+import java.util.HashMap;
 import java.util.List;
-import java.util.Optional;
-import java.util.Arrays;
-import java.time.LocalDate;
+import java.util.Map;
 
 @RestController
 @RequestMapping("/api/assets/maintenance")
@@ -24,195 +20,244 @@ import java.time.LocalDate;
 public class AssetMaintenanceController {
 
     @Autowired
-    private AssetMaintenanceRepository maintenanceRepository;
+    private AssetMaintenanceService maintenanceService;
+
+    @Autowired
+    private MaintenancePlanService planService;
 
     @Autowired
     private AssetWarrantyClaimRepository warrantyClaimRepository;
 
     @Autowired
-    private AssetContractAssignmentRepository assignmentRepository;
+    private HttpServletRequest servletRequest;
 
-    @Autowired
-    private AssetStateMachineService stateMachineService;
-
-    @Autowired
-    private AssetAuditService auditService;
-
-    @Autowired
-    private jakarta.servlet.http.HttpServletRequest servletRequest;
+    private String getTenantId() {
+        String tenantId = (String) servletRequest.getAttribute("X-Tenant-ID");
+        if (tenantId == null || tenantId.isBlank()) {
+            tenantId = servletRequest.getHeader("X-Tenant-ID");
+        }
+        return (tenantId != null && !tenantId.isBlank()) ? tenantId : "scaloz";
+    }
 
     @GetMapping
-    public List<AssetMaintenance> getAllMaintenance() {
-        String tenantId = (String) servletRequest.getAttribute("X-Tenant-ID");
-        if (tenantId != null && !tenantId.isBlank()) {
-            List<AssetMaintenance> list = maintenanceRepository.findByTenantIdOrderByIdDesc(tenantId);
-            if (!list.isEmpty() || "scaloz".equalsIgnoreCase(tenantId)) {
-                return list;
-            }
-            return maintenanceRepository.findByTenantIdOrderByIdDesc("scaloz");
+    public List<AssetMaintenance> getAllMaintenance(
+            @RequestParam(required = false) String status,
+            @RequestParam(required = false) String type,
+            @RequestParam(required = false) String priority,
+            @RequestParam(required = false) String search) {
+        return maintenanceService.getAllWorkOrders(getTenantId(), status, type, priority, search);
+    }
+
+    @GetMapping("/{id}")
+    public ResponseEntity<?> getMaintenanceById(@PathVariable Long id) {
+        try {
+            AssetMaintenance wo = maintenanceService.getWorkOrderById(id);
+            return ResponseEntity.ok(wo);
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.notFound().build();
         }
-        return maintenanceRepository.findAll(org.springframework.data.domain.Sort.by(org.springframework.data.domain.Sort.Direction.DESC, "id"));
     }
 
     @PostMapping
-    public ResponseEntity<?> createMaintenance(@RequestBody AssetMaintenance maintenance, @RequestParam(required = false) String userId) {
-        if (maintenance.getAssetId() != null) {
-            java.util.List<AssetMaintenance> activeRecords = maintenanceRepository.findByAssetIdAndStatusIn(maintenance.getAssetId(), java.util.Arrays.asList("SCHEDULED", "IN_PROGRESS"));
-            if (!activeRecords.isEmpty()) {
-                return ResponseEntity.badRequest().body(java.util.Map.of("message", "This asset is already scheduled for maintenance. Please complete or cancel the existing maintenance first."));
-            }
-            if (maintenance.getScheduledDate() != null) {
-                if (maintenanceRepository.existsByAssetIdAndScheduledDate(maintenance.getAssetId(), maintenance.getScheduledDate())) {
-                    return ResponseEntity.badRequest().body(java.util.Map.of("message", "A maintenance record is already scheduled for this asset on the selected date."));
+    public ResponseEntity<?> createMaintenance(@RequestBody WorkOrderRequestDTO request,
+            @RequestParam(required = false) String userId) {
+        try {
+            // Handle legacy type mapping if type was passed as string
+            if (request.getType() == null && request.getMaintenanceType() != null) {
+                try {
+                    request.setType(MaintenanceType.valueOf(request.getMaintenanceType().toUpperCase()));
+                } catch (Exception ignored) {
+                    request.setType(MaintenanceType.CORRECTIVE);
                 }
             }
-        }
-        if (maintenance.getAssetId() != null) {
-            // Auto-route to Warranty if applicable
-            List<AssetContractAssignment> activeWarranties = assignmentRepository.findByAssetIdAndStatusAndRelationshipTypeIn(
-                maintenance.getAssetId(), 
-                "ACTIVE", 
-                Arrays.asList("MANUFACTURER_WARRANTY", "EXTENDED_WARRANTY", "AMC", "WARRANTY")
-            );
 
-            if (!activeWarranties.isEmpty()) {
-                AssetContractAssignment warranty = activeWarranties.get(0); // Pick first active
-                
-                // Create Warranty Claim
-                AssetWarrantyClaim claim = new AssetWarrantyClaim();
-                claim.setClaimNumber("CLM-" + System.currentTimeMillis());
-                claim.setAsset(warranty.getAsset());
-                claim.setContract(warranty.getContract());
-                claim.setIssueDescription(maintenance.getDescription() != null ? maintenance.getDescription() : "Auto-routed from maintenance");
-                claim.setClaimDate(LocalDate.now());
-                claim.setStatus("OPEN");
-                claim.setCostCovered(0.0);
-                claim.setNotes("Auto-created from Maintenance Request");
-                warrantyClaimRepository.save(claim);
-
-                // Update maintenance record to reflect warranty routing
-                maintenance.setMaintenanceType("WARRANTY_CLAIM");
-                maintenance.setCost(0.0);
-                maintenance.setNotes("Auto-routed to Warranty Claim: " + claim.getClaimNumber());
-                maintenance.setStatus("IN_PROGRESS");
-            }
+            AssetMaintenance saved = maintenanceService.createWorkOrder(request, getTenantId(), userId);
+            return ResponseEntity.ok(saved);
+        } catch (IllegalArgumentException | IllegalStateException e) {
+            return ResponseEntity.badRequest().body(Map.of("message", e.getMessage()));
+        } catch (Exception e) {
+            return ResponseEntity.internalServerError()
+                    .body(Map.of("message", "Error creating work order: " + e.getMessage()));
         }
-        
-        if (maintenance.getMaintenanceId() == null || maintenance.getMaintenanceId().isEmpty()) {
-            maintenance.setMaintenanceId("MNT-" + System.currentTimeMillis());
-        }
-        
-        String tenantId = (String) servletRequest.getAttribute("X-Tenant-ID");
-        if (tenantId != null && !tenantId.isBlank()) {
-            maintenance.setTenantId(tenantId);
-        }
-        
-        AssetMaintenance saved = maintenanceRepository.save(maintenance);
-
-        // Update core asset lifecycle state and audit log
-        if (saved.getAssetId() != null) {
-            try {
-                stateMachineService.transitionState(saved.getAssetId(), AssetLifecycleState.IN_MAINTENANCE);
-                String tag = "ASSET-" + saved.getAssetId(); // Fallback if tag unknown, AuditService handles resolution
-                auditService.log("MAINTENANCE_SCHEDULED", saved.getAssetId(), tag, userId, null, "Asset sent for maintenance");
-            } catch (Exception e) {
-                System.err.println("Failed to transition state during maintenance schedule: " + e.getMessage());
-            }
-        }
-
-        return ResponseEntity.ok(saved);
     }
 
     @PutMapping("/{id}")
-    public ResponseEntity<?> updateMaintenance(@PathVariable Long id, @RequestBody AssetMaintenance details, @RequestParam(required = false) String userId) {
-        return maintenanceRepository.findById(id).map(maintenance -> {
-            // Check for duplicates if the date or asset is being changed
-            Long targetAssetId = details.getAssetId() != null ? details.getAssetId() : maintenance.getAssetId();
-            LocalDate targetDate = details.getScheduledDate() != null ? details.getScheduledDate() : maintenance.getScheduledDate();
-            
-            if (targetAssetId != null) {
-                java.util.List<AssetMaintenance> activeRecords = maintenanceRepository.findByAssetIdAndStatusIn(targetAssetId, java.util.Arrays.asList("SCHEDULED", "IN_PROGRESS"));
-                if (!activeRecords.isEmpty() && activeRecords.stream().noneMatch(r -> r.getId().equals(maintenance.getId()))) {
-                    return ResponseEntity.badRequest().body(java.util.Map.of("message", "This asset is already scheduled for maintenance. Please complete or cancel the existing maintenance first."));
-                }
-                
-                if (targetDate != null) {
-                    if (!targetAssetId.equals(maintenance.getAssetId()) || !targetDate.equals(maintenance.getScheduledDate())) {
-                        if (maintenanceRepository.existsByAssetIdAndScheduledDate(targetAssetId, targetDate)) {
-                            return ResponseEntity.badRequest().body(java.util.Map.of("message", "A maintenance record is already scheduled for this asset on the selected date."));
-                        }
-                    }
-                }
-            }
-
-            if (details.getAssetId() != null) maintenance.setAssetId(details.getAssetId());
-            if (details.getMaintenanceType() != null) maintenance.setMaintenanceType(details.getMaintenanceType());
-            if (details.getType() != null) maintenance.setType(details.getType());
-            if (details.getVendorId() != null) maintenance.setVendorId(details.getVendorId());
-            if (details.getVendor() != null) maintenance.setVendor(details.getVendor());
-            if (details.getScheduledDate() != null) maintenance.setScheduledDate(details.getScheduledDate());
-            if (details.getCompletedDate() != null) maintenance.setCompletedDate(details.getCompletedDate());
-            if (details.getCost() != null) maintenance.setCost(details.getCost());
-            
-            boolean statusChangedToCompleted = false;
-            if (details.getStatus() != null) {
-                if (!"COMPLETED".equalsIgnoreCase(maintenance.getStatus()) && "COMPLETED".equalsIgnoreCase(details.getStatus())) {
-                    statusChangedToCompleted = true;
-                }
-                maintenance.setStatus(details.getStatus());
-            }
-            
-            if (details.getNotes() != null) maintenance.setNotes(details.getNotes());
-            if (details.getDescription() != null) maintenance.setDescription(details.getDescription());
-            if (details.getPerformedBy() != null) maintenance.setPerformedBy(details.getPerformedBy());
-            
-            AssetMaintenance saved = maintenanceRepository.save(maintenance);
-            
-            if (statusChangedToCompleted && saved.getAssetId() != null) {
-                try {
-                    stateMachineService.returnFromMaintenance(saved.getAssetId());
-                    String tag = "ASSET-" + saved.getAssetId();
-                    auditService.log("MAINTENANCE_COMPLETED", saved.getAssetId(), tag, userId, null, "Asset returned from maintenance");
-                } catch (Exception e) {
-                    System.err.println("Failed to transition state during maintenance completion: " + e.getMessage());
-                }
-            }
-            
-            return ResponseEntity.ok((Object) saved);
-        }).orElse(ResponseEntity.notFound().build());
+    public ResponseEntity<?> updateMaintenance(@PathVariable Long id, @RequestBody WorkOrderRequestDTO request,
+            @RequestParam(required = false) String userId) {
+        try {
+            AssetMaintenance updated = maintenanceService.updateWorkOrder(id, request, userId);
+            return ResponseEntity.ok(updated);
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.notFound().build();
+        } catch (IllegalStateException e) {
+            return ResponseEntity.badRequest().body(Map.of("message", e.getMessage()));
+        } catch (Exception e) {
+            return ResponseEntity.internalServerError()
+                    .body(Map.of("message", "Error updating work order: " + e.getMessage()));
+        }
     }
 
     @DeleteMapping("/{id}")
-    public ResponseEntity<Void> deleteMaintenance(@PathVariable Long id, @RequestParam(required = false) String userId) {
-        return maintenanceRepository.findById(id).map(maintenance -> {
-            maintenanceRepository.delete(maintenance);
-            return ResponseEntity.ok().<Void>build();
-        }).orElse(ResponseEntity.notFound().build());
+    public ResponseEntity<Void> deleteMaintenance(@PathVariable Long id,
+            @RequestParam(required = false) String userId) {
+        try {
+            maintenanceService.deleteWorkOrder(id, userId);
+            return ResponseEntity.ok().build();
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.notFound().build();
+        }
+    }
+
+    @PostMapping("/{id}/transition")
+    public ResponseEntity<?> transitionStatus(@PathVariable Long id, @RequestBody StatusTransitionDTO transition,
+            @RequestParam(required = false) String userId) {
+        try {
+            AssetMaintenance transitioned = maintenanceService.transitionStatus(id, transition, userId);
+            return ResponseEntity.ok(transitioned);
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.notFound().build();
+        } catch (IllegalStateException e) {
+            return ResponseEntity.badRequest().body(Map.of("message", e.getMessage()));
+        } catch (Exception e) {
+            return ResponseEntity.internalServerError()
+                    .body(Map.of("message", "Error transitioning status: " + e.getMessage()));
+        }
+    }
+
+    @PostMapping("/{id}/complete")
+    public ResponseEntity<?> completeWorkOrder(@PathVariable Long id, @RequestBody WorkOrderCompletionDTO completion,
+            @RequestParam(required = false) String userId) {
+        try {
+            AssetMaintenance completed = maintenanceService.completeWorkOrder(id, completion, userId);
+            return ResponseEntity.ok(completed);
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.notFound().build();
+        } catch (Exception e) {
+            return ResponseEntity.internalServerError()
+                    .body(Map.of("message", "Error completing work order: " + e.getMessage()));
+        }
+    }
+
+    @PostMapping("/{id}/verify")
+    public ResponseEntity<?> verifyWorkOrder(@PathVariable Long id, @RequestBody WorkOrderVerificationDTO verification,
+            @RequestParam(required = false) String userId) {
+        try {
+            AssetMaintenance verified = maintenanceService.verifyWorkOrder(id, verification, userId);
+            return ResponseEntity.ok(verified);
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.notFound().build();
+        } catch (Exception e) {
+            return ResponseEntity.internalServerError()
+                    .body(Map.of("message", "Error verifying work order: " + e.getMessage()));
+        }
+    }
+
+    @PutMapping("/{id}/checklist/{itemId}")
+    public ResponseEntity<?> toggleChecklistItem(
+            @PathVariable Long id,
+            @PathVariable Long itemId,
+            @RequestParam boolean completed,
+            @RequestParam(required = false) String userId) {
+        try {
+            WorkOrderChecklistItem item = maintenanceService.toggleChecklistItem(id, itemId, completed, userId);
+            return ResponseEntity.ok(item);
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.notFound().build();
+        }
+    }
+
+    @GetMapping("/kpis")
+    public ResponseEntity<MaintenanceKPIDTO> getKPIs() {
+        MaintenanceKPIDTO kpis = maintenanceService.getKPIs(getTenantId());
+        return ResponseEntity.ok(kpis);
     }
 
     @GetMapping("/counts")
-    public ResponseEntity<java.util.Map<String, Object>> getMaintenanceCounts() {
-        String tenantId = (String) servletRequest.getAttribute("X-Tenant-ID");
-        List<AssetMaintenance> all;
-        if (tenantId != null && !tenantId.isBlank()) {
-            all = maintenanceRepository.findByTenantIdOrderByIdDesc(tenantId);
-        } else {
-            all = maintenanceRepository.findAll();
-        }
-        
-        long scheduled = all.stream().filter(m -> "SCHEDULED".equalsIgnoreCase(m.getStatus())).count();
-        long inProgress = all.stream().filter(m -> "IN_PROGRESS".equalsIgnoreCase(m.getStatus())).count();
-        
-        java.util.Map<String, Object> counts = new java.util.HashMap<>();
-        counts.put("scheduled", scheduled);
-        counts.put("inProgress", inProgress);
-        counts.put("total", all.size());
-        
+    public ResponseEntity<Map<String, Object>> getMaintenanceCounts() {
+        MaintenanceKPIDTO kpis = maintenanceService.getKPIs(getTenantId());
+        Map<String, Object> counts = new HashMap<>();
+        counts.put("scheduled", kpis.getOpenCount());
+        counts.put("inProgress", kpis.getInProgressCount());
+        counts.put("total", kpis.getTotalCount());
         return ResponseEntity.ok(counts);
     }
 
     @GetMapping("/claims/asset/{assetId}")
     public List<AssetWarrantyClaim> getClaimsByAsset(@PathVariable Long assetId) {
         return warrantyClaimRepository.findByAssetId(assetId);
+    }
+
+    // --- Maintenance Plan Endpoints ---
+
+    @GetMapping("/plans")
+    public List<MaintenancePlan> getAllPlans() {
+        return planService.getAllPlans(getTenantId());
+    }
+
+    @GetMapping("/plans/{id}")
+    public ResponseEntity<?> getPlanById(@PathVariable Long id) {
+        try {
+            MaintenancePlan plan = planService.getPlanById(id);
+            return ResponseEntity.ok(plan);
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.notFound().build();
+        }
+    }
+
+    @PostMapping("/plans")
+    public ResponseEntity<?> createPlan(@RequestBody MaintenancePlanDTO planDto,
+            @RequestParam(required = false) String userId) {
+        try {
+            MaintenancePlan created = planService.createPlan(planDto, getTenantId(), userId);
+            return ResponseEntity.ok(created);
+        } catch (IllegalArgumentException | IllegalStateException e) {
+            return ResponseEntity.badRequest().body(Map.of("message", e.getMessage()));
+        } catch (Exception e) {
+            return ResponseEntity.internalServerError()
+                    .body(Map.of("message", "Error creating plan: " + e.getMessage()));
+        }
+    }
+
+    @PutMapping("/plans/{id}")
+    public ResponseEntity<?> updatePlan(@PathVariable Long id, @RequestBody MaintenancePlanDTO planDto,
+            @RequestParam(required = false) String userId) {
+        try {
+            MaintenancePlan updated = planService.updatePlan(id, planDto, userId);
+            return ResponseEntity.ok(updated);
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.notFound().build();
+        } catch (Exception e) {
+            return ResponseEntity.internalServerError()
+                    .body(Map.of("message", "Error updating plan: " + e.getMessage()));
+        }
+    }
+
+    @PutMapping("/plans/{id}/toggle-active")
+    public ResponseEntity<?> togglePlanActive(@PathVariable Long id, @RequestParam boolean active,
+            @RequestParam(required = false) String userId) {
+        try {
+            MaintenancePlan updated = planService.togglePlanActive(id, active, userId);
+            return ResponseEntity.ok(updated);
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.notFound().build();
+        }
+    }
+
+    @DeleteMapping("/plans/{id}")
+    public ResponseEntity<Void> deletePlan(@PathVariable Long id, @RequestParam(required = false) String userId) {
+        try {
+            planService.deletePlan(id, userId);
+            return ResponseEntity.ok().build();
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.notFound().build();
+        }
+    }
+
+    @PostMapping("/plans/trigger-scheduler")
+    public ResponseEntity<Map<String, Object>> triggerScheduler() {
+        int generated = planService.generateDuePreventiveWorkOrders();
+        return ResponseEntity.ok(Map.of(
+                "message", "Preventive Maintenance scheduler triggered successfully.",
+                "workOrdersGenerated", generated));
     }
 }

@@ -1,5 +1,5 @@
 server:
-  port: ${SERVER_PORT:8082}
+  port: ${SERVER_PORT:8084}
 
 spring:
   application:
@@ -68,6 +68,17 @@ jwt:
   secret: ${JWT_SECRET:404E635266556A586E3272357538782F413F4428472B4B6250655368566D5970}
   issuer: ${JWT_ISSUER:scaloz-iam}
   expiration: 86400000
+
+# ---------------- FEATURE FLAGS ----------------
+features:
+  categories_v2: ${CATEGORIES_V2:false}
+  procurement_v2: ${PROCUREMENT_V2:true}
+
+# ---------------- HRMS INTEGRATION ----------------
+hrms:
+  api:
+    url: ${HRMS_API_URL:http://localhost:8082}
+    key: ${HRMS_API_KEY:xevyte_asset_integration_key_2026}
 
 # ---------------- LOGGING ----------------
 logging:

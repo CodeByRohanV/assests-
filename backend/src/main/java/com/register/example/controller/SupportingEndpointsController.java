@@ -49,7 +49,7 @@ public class SupportingEndpointsController {
     public ResponseEntity<Map<String, Object>> getDashboardKpis(HttpServletRequest request) {
         String tenantId = (String) request.getAttribute("X-Tenant-ID");
         if (tenantId == null || tenantId.isBlank()) {
-            tenantId = "scaloz";
+            return ResponseEntity.ok(java.util.Collections.emptyMap());
         }
         Map<String, Object> summary = assetMasterService.getEnhancedSummary(tenantId);
         Map<String, Object> kpis = new HashMap<>(summary);

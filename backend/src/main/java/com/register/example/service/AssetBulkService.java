@@ -7,6 +7,7 @@ import com.register.example.entity.AssetMaster;
 import com.register.example.entity.AssetDropdownOption;
 import com.register.example.repository.AssetCategoryRepository;
 import com.register.example.repository.AssetDropdownOptionRepository;
+import com.register.example.repository.AssetMasterRepository;
 
 import org.apache.poi.ss.usermodel.*;
 import org.apache.poi.ss.util.CellRangeAddressList;
@@ -45,14 +46,72 @@ public class AssetBulkService {
     @Autowired
     private AssetDropdownOptionRepository dropdownOptionRepository;
 
+    @Autowired
+    private AssetMasterRepository assetMasterRepository;
+
+    public static String getCanonicalColumnKey(String value) {
+        if (value == null) return "";
+        String norm = value.replaceAll(NON_ALPHANUMERIC_REGEX, "").toLowerCase();
+        if (norm.equals("serialnumber") || norm.equals("serialno") || norm.equals("serial") || norm.equals("sn") || norm.equals("slno") || norm.equals("sln")) {
+            return "serial_number";
+        }
+        if (norm.equals("category") || norm.equals("assetcategory")) {
+            return "category";
+        }
+        if (norm.equals("assetmodel") || norm.equals("assetmodelname") || norm.equals("model") || norm.equals("modelname") || norm.equals("assetname") || norm.equals("name")) {
+            return "model";
+        }
+        if (norm.equals("assettag") || norm.equals("tag") || norm.equals("assetid")) {
+            return "asset_tag";
+        }
+        if (norm.equals("status") || norm.equals("assetstatus")) {
+            return "status";
+        }
+        if (norm.equals("location") || norm.equals("assetlocation")) {
+            return "location";
+        }
+        if (norm.equals("price") || norm.equals("cost") || norm.equals("value") || norm.equals("purchaseprice") || norm.equals("assetprice") || norm.equals("purchasecost")) {
+            return "price";
+        }
+        if (norm.equals("condition") || norm.equals("conditionatstock") || norm.equals("assetcondition")) {
+            return "condition";
+        }
+        if (norm.equals("empid") || norm.equals("employeeid") || norm.equals("emp_id")) {
+            return "emp_id";
+        }
+        if (norm.equals("empname") || norm.equals("employeename") || norm.equals("emp_name")) {
+            return "emp_name";
+        }
+        if (norm.equals("allocateddate") || norm.equals("allocationdate") || norm.equals("assigneddate")) {
+            return "allocated_date";
+        }
+        if (norm.equals("configuration") || norm.equals("configurations") || norm.equals("config")) {
+            return "configuration";
+        }
+        if (norm.equals("sino") || norm.equals("slno") || norm.equals("serialnum")) {
+            return "si_no";
+        }
+        return norm;
+    }
+
     private List<AssetDropdownOption> getTemplateColumns() {
         List<AssetDropdownOption> cols = dropdownOptionRepository.findByTypeOrderBySortOrderAsc(TEMPLATE_COLUMN);
 
-        // Remove duplicates by value (case-insensitive) just in case
+        // Deduplicate by canonical column key and prefer human-readable labels with spaces
         Map<String, AssetDropdownOption> uniqueMap = new LinkedHashMap<>();
         for (AssetDropdownOption opt : cols) {
             if (opt.getValue() != null && !opt.getValue().trim().isEmpty()) {
-                uniqueMap.putIfAbsent(opt.getValue().toLowerCase().trim(), opt);
+                String canonicalKey = getCanonicalColumnKey(opt.getValue());
+                if (!uniqueMap.containsKey(canonicalKey)) {
+                    uniqueMap.put(canonicalKey, opt);
+                } else {
+                    AssetDropdownOption existing = uniqueMap.get(canonicalKey);
+                    boolean newHasSpace = opt.getValue().contains(" ");
+                    boolean existingHasSpace = existing.getValue().contains(" ");
+                    if (newHasSpace && !existingHasSpace) {
+                        uniqueMap.put(canonicalKey, opt);
+                    }
+                }
             }
         }
         return new ArrayList<>(uniqueMap.values());
@@ -127,6 +186,17 @@ public class AssetBulkService {
                 }
                 fieldsToInclude.add(val);
             }
+
+            // Ensure optional purchase_date and warranty_end_date are included in sample template
+            boolean hasPurchaseDate = fieldsToInclude.stream()
+                    .anyMatch(f -> f.replaceAll(NON_ALPHANUMERIC_REGEX, "").toLowerCase().contains("purchasedate"));
+            boolean hasWarrantyEndDate = fieldsToInclude.stream()
+                    .anyMatch(f -> {
+                        String n = f.replaceAll(NON_ALPHANUMERIC_REGEX, "").toLowerCase();
+                        return n.contains("warrantyenddate") || n.contains("warrantyexpirydate");
+                    });
+            if (!hasPurchaseDate) fieldsToInclude.add("purchase_date");
+            if (!hasWarrantyEndDate) fieldsToInclude.add("warranty_end_date");
         }
         return fieldsToInclude;
     }
@@ -168,6 +238,10 @@ public class AssetBulkService {
     }
 
     public ResponseEntity<Object> importAssets(MultipartFile file, String userId) throws Exception {
+        return importAssets(file, userId, null);
+    }
+
+    public ResponseEntity<Object> importAssets(MultipartFile file, String userId, String tenantId) throws Exception {
         List<String> results = new ArrayList<>();
         List<RowError> rowErrors = new ArrayList<>();
         Workbook workbook = null;
@@ -201,7 +275,9 @@ public class AssetBulkService {
 
             List<String> missingFields = new ArrayList<>();
             for (AssetDropdownOption col : mandatoryColumns) {
-                if ("Asset Tag".equalsIgnoreCase(col.getValue().trim()) || "Tag".equalsIgnoreCase(col.getValue().trim())) {
+                String colVal = col.getValue() != null ? col.getValue().trim() : "";
+                String colCanonical = getCanonicalColumnKey(colVal);
+                if ("asset_tag".equals(colCanonical) || "si_no".equals(colCanonical)) {
                     continue;
                 }
                 boolean found = false;
@@ -209,7 +285,7 @@ public class AssetBulkService {
                     String cleanHeader = headerEntry.getValue() != null
                             ? headerEntry.getValue().replace("*", "").trim()
                             : "";
-                    if (cleanHeader.equalsIgnoreCase(col.getValue().trim())) {
+                    if (getCanonicalColumnKey(cleanHeader).equals(colCanonical) || cleanHeader.equalsIgnoreCase(colVal)) {
                         found = true;
                         break;
                     }
@@ -247,7 +323,7 @@ public class AssetBulkService {
             }
 
             // Import actual rows
-            importValidRows(sheet, headerMap, results, userId);
+            importValidRows(sheet, headerMap, results, userId, tenantId);
 
             return ResponseEntity.ok(results);
         } catch (Exception e) {
@@ -304,6 +380,49 @@ public class AssetBulkService {
 
             // Validate price specific formats
             validatePriceFieldsForRow(row, rowNum, headerMap, rowErrors);
+
+            // Validate purchase_date and warranty_end_date (DD-MM-YYYY)
+            validateDateFieldsForRow(row, rowNum, headerMap, rowErrors);
+        }
+    }
+
+    private java.time.LocalDate parseStrictDdMmYyyy(String val) {
+        if (val == null || val.trim().isEmpty()) return null;
+        java.time.format.DateTimeFormatter fmt = java.time.format.DateTimeFormatter.ofPattern("dd-MM-uuuu")
+                .withResolverStyle(java.time.format.ResolverStyle.STRICT);
+        return java.time.LocalDate.parse(val.trim(), fmt);
+    }
+
+    private void validateDateFieldsForRow(Row row, int rowNum, Map<Integer, String> headerMap, List<RowError> rowErrors) {
+        java.time.LocalDate parsedPurchase = null;
+        java.time.LocalDate parsedWarranty = null;
+        String warrantyHeader = "warranty_end_date";
+
+        for (Map.Entry<Integer, String> headerEntry : headerMap.entrySet()) {
+            String header = headerEntry.getValue();
+            if (header == null) continue;
+            String normHeader = header.replaceAll(NON_ALPHANUMERIC_REGEX, "").toLowerCase();
+            String val = getCellValueAsString(row.getCell(headerEntry.getKey())).trim();
+            if (isEmpty(val)) continue;
+
+            if (normHeader.equals("purchasedate")) {
+                try {
+                    parsedPurchase = parseStrictDdMmYyyy(val);
+                } catch (Exception e) {
+                    rowErrors.add(new RowError(rowNum, header, "Invalid date format '" + val + "'. Expected DD-MM-YYYY"));
+                }
+            } else if (normHeader.equals("warrantyenddate") || normHeader.equals("warrantyexpirydate")) {
+                warrantyHeader = header;
+                try {
+                    parsedWarranty = parseStrictDdMmYyyy(val);
+                } catch (Exception e) {
+                    rowErrors.add(new RowError(rowNum, header, "Invalid date format '" + val + "'. Expected DD-MM-YYYY"));
+                }
+            }
+        }
+
+        if (parsedPurchase != null && parsedWarranty != null && parsedWarranty.isBefore(parsedPurchase)) {
+            rowErrors.add(new RowError(rowNum, warrantyHeader, "Warranty / Expiry Date must be on or after Purchase Date"));
         }
     }
 
@@ -311,20 +430,20 @@ public class AssetBulkService {
                                                List<AssetDropdownOption> mandatoryTemplateColumns, List<RowError> rowErrors) {
         for (AssetDropdownOption col : mandatoryTemplateColumns) {
             String colValClean = col.getValue() != null ? col.getValue().trim() : "";
-            if ("Asset Tag".equalsIgnoreCase(colValClean) || "Tag".equalsIgnoreCase(colValClean)) {
+            String colCanonical = getCanonicalColumnKey(colValClean);
+            if ("asset_tag".equals(colCanonical) || "si_no".equals(colCanonical)) {
                 continue;
             }
 
-            String targetNorm = colValClean.replaceAll(NON_ALPHANUMERIC_REGEX, "").toLowerCase();
             int colIndex = -1;
 
             for (Map.Entry<Integer, String> headerEntry : headerMap.entrySet()) {
                 String cleanHeader = headerEntry.getValue() != null
                         ? headerEntry.getValue().replace("*", "").trim()
                         : "";
-                String headerNorm = cleanHeader.replaceAll(NON_ALPHANUMERIC_REGEX, "").toLowerCase();
+                String headerCanonical = getCanonicalColumnKey(cleanHeader);
 
-                if (cleanHeader.equalsIgnoreCase(colValClean) || headerNorm.equals(targetNorm)) {
+                if (headerCanonical.equals(colCanonical) || cleanHeader.equalsIgnoreCase(colValClean)) {
                     colIndex = headerEntry.getKey();
                     break;
                 }
@@ -367,7 +486,7 @@ public class AssetBulkService {
         }
     }
 
-    private void importValidRows(Sheet sheet, Map<Integer, String> headerMap, List<String> results, String userId) {
+    private void importValidRows(Sheet sheet, Map<Integer, String> headerMap, List<String> results, String userId, String tenantId) {
         List<AssetCategory> allCategories = categoryRepository.findAll();
         List<AssetDropdownOption> allTemplateColumns = getTemplateColumns();
 
@@ -389,17 +508,77 @@ public class AssetBulkService {
                 // Process sub-categories
                 processSubCategoriesForRow(row, headerMap, asset, dynamicValues, subCategoryHeaders, allCategories);
 
+                // Record if asset tag was explicitly provided in the uploaded row
+                boolean explicitAssetTag = asset.getAssetTag() != null && !asset.getAssetTag().trim().isEmpty();
+
                 // Generate default values if missing
                 ensureDefaultValues(asset, i, allCategories);
 
                 asset.setDynamicValues(dynamicValues);
 
-                assetMasterService.createAsset(asset, userId);
-                String resultMsg = "Row " + (i + 1) + ": Success - " + asset.getAssetTag();
-                if (dynamicValues.containsKey("_IMPORT_WARNING_ASSIGNMENT")) {
-                    resultMsg += " (Warning: " + dynamicValues.get("_IMPORT_WARNING_ASSIGNMENT") + ")";
+                // Upsert check: check if an asset with this serial number or explicit asset tag already exists
+                String serialNum = asset.getSerialNumber();
+                if (serialNum == null || serialNum.trim().isEmpty()) {
+                    serialNum = dynamicValues.get("Serial Number");
+                    if (serialNum == null) serialNum = dynamicValues.get("Serial No");
                 }
-                results.add(resultMsg);
+                String tag = asset.getAssetTag();
+
+                AssetMaster existingAsset = null;
+                if (serialNum != null && !serialNum.trim().isEmpty()) {
+                    List<AssetMaster> bySerial;
+                    if (tenantId != null && !tenantId.isBlank()) {
+                        bySerial = assetMasterRepository.findBySerialNumberAndActiveTrueAndTenantId(serialNum.trim(), tenantId);
+                        if (bySerial.isEmpty()) {
+                            List<AssetMaster> globalSerial = assetMasterRepository.findBySerialNumberAndActiveTrue(serialNum.trim());
+                            if (!globalSerial.isEmpty() && (globalSerial.get(0).getTenantId() == null || globalSerial.get(0).getTenantId().isBlank())) {
+                                bySerial = globalSerial;
+                            }
+                        }
+                    } else {
+                        bySerial = assetMasterRepository.findBySerialNumberAndActiveTrue(serialNum.trim());
+                    }
+                    if (!bySerial.isEmpty()) {
+                        existingAsset = bySerial.get(0);
+                    }
+                }
+                if (existingAsset == null && explicitAssetTag && tag != null && !tag.trim().isEmpty()) {
+                    List<AssetMaster> byTag;
+                    if (tenantId != null && !tenantId.isBlank()) {
+                        byTag = assetMasterRepository.findByAssetTagAndActiveTrueAndTenantId(tag.trim(), tenantId);
+                        if (byTag.isEmpty()) {
+                            List<AssetMaster> globalTag = assetMasterRepository.findByAssetTagAndActiveTrue(tag.trim());
+                            if (!globalTag.isEmpty() && (globalTag.get(0).getTenantId() == null || globalTag.get(0).getTenantId().isBlank())) {
+                                byTag = globalTag;
+                            }
+                        }
+                    } else {
+                        byTag = assetMasterRepository.findByAssetTagAndActiveTrue(tag.trim());
+                    }
+                    if (!byTag.isEmpty()) {
+                        existingAsset = byTag.get(0);
+                    }
+                }
+
+                if (tenantId != null && !tenantId.isBlank()) {
+                    asset.setTenantId(tenantId);
+                }
+
+                if (existingAsset != null) {
+                    if (tenantId != null && !tenantId.isBlank()) {
+                        existingAsset.setTenantId(tenantId);
+                    }
+                    AssetMaster updated = assetMasterService.upsertAssetFromImport(existingAsset, asset, dynamicValues, userId);
+                    String resultMsg = "Row " + (i + 1) + ": Success (Updated) - " + updated.getAssetTag();
+                    results.add(resultMsg);
+                } else {
+                    AssetMaster created = assetMasterService.createAsset(asset, userId);
+                    String resultMsg = "Row " + (i + 1) + ": Success (Created) - " + created.getAssetTag();
+                    if (dynamicValues.containsKey("_IMPORT_WARNING_ASSIGNMENT")) {
+                        resultMsg += " (Warning: " + dynamicValues.get("_IMPORT_WARNING_ASSIGNMENT") + ")";
+                    }
+                    results.add(resultMsg);
+                }
 
             } catch (Exception e) {
                 String errMsg = e.getMessage();
@@ -480,10 +659,46 @@ public class AssetBulkService {
         }
     }
 
+    private String resolveEffectiveNormHeader(String normHeader, String header, List<AssetDropdownOption> allTemplateColumns) {
+        if (allTemplateColumns != null && header != null) {
+            String cleanHeader = header.trim().replace("*", "").trim();
+            String simplifiedHeader = cleanHeader.replaceAll("[^a-zA-Z0-9]", "").toLowerCase();
+            for (AssetDropdownOption opt : allTemplateColumns) {
+                if (opt.getValue() == null) continue;
+                String simplifiedOpt = opt.getValue().replaceAll("[^a-zA-Z0-9]", "").toLowerCase();
+                if (simplifiedOpt.equals(simplifiedHeader) || opt.getValue().equalsIgnoreCase(cleanHeader)) {
+                    String fk = opt.getFieldKey();
+                    if (fk != null && !fk.isBlank()) {
+                        return switch (fk) {
+                            case "SI_NO" -> "si_no_ignore";
+                            case "CATEGORY" -> "assetcategory";
+                            case "SUB_CATEGORY" -> "subcategory";
+                            case "MODEL" -> "assetmodelname";
+                            case "CONFIGURATION" -> "configuration";
+                            case "SERIAL_NO" -> "serialno";
+                            case "OWNERSHIP" -> "ownershipmodel";
+                            case "LOCATION" -> "location";
+                            case "STATUS" -> "status";
+                            case "EMP_ID" -> "empid";
+                            case "EMP_NAME" -> "empname";
+                            case "ALLOCATED_DATE" -> "allocateddate";
+                            default -> normHeader;
+                        };
+                    }
+                }
+            }
+        }
+        return normHeader;
+    }
+
     private void processSingleField(String normHeader, String header, String val, AssetMaster asset,
                                     Map<String, String> dynamicValues, List<AssetDropdownOption> allTemplateColumns,
                                     List<AssetCategory> allCategories) {
-        switch (normHeader) {
+        String effectiveHeader = resolveEffectiveNormHeader(normHeader, header, allTemplateColumns);
+        if ("si_no_ignore".equals(effectiveHeader)) {
+            return;
+        }
+        switch (effectiveHeader) {
             case "assettag":
             case "tag":
             case "assetid":
@@ -495,6 +710,7 @@ public class AssetBulkService {
             case "sn":
             case "slno":
             case "sln":
+            case "serialno":
                 asset.setSerialNumber(val);
                 dynamicValues.put("Serial Number", val);
                 break;
@@ -503,7 +719,35 @@ public class AssetBulkService {
             case "modelname":
             case "model":
             case "name":
+            case "assetmodel":
                 dynamicValues.put("Asset Model Name", val);
+                break;
+            case "configuration":
+            case "configurations":
+            case "config":
+                dynamicValues.put("Configuration", val);
+                break;
+            case "empid":
+            case "employeeid":
+            case "emp_id":
+                dynamicValues.put("EMP ID", val);
+                dynamicValues.put("Assign to Employee", val);
+                break;
+            case "empname":
+            case "employeename":
+            case "emp_name":
+                dynamicValues.put("EMP Name", val);
+                break;
+            case "assigntoemployee":
+            case "assignedto":
+            case "assignedtoemployee":
+            case "custodian":
+                dynamicValues.put("Assign to Employee", val);
+                break;
+            case "allocateddate":
+            case "allocationdate":
+            case "assigneddate":
+                dynamicValues.put("Allocated Date", normalizeDateValue(val));
                 break;
             case "ownershipmodel":
             case "ownership":
@@ -539,14 +783,27 @@ public class AssetBulkService {
                 asset.setNotes(val);
                 dynamicValues.put("Notes", val);
                 break;
+            case "purchasedate":
+                try {
+                    java.time.LocalDate pd = parseStrictDdMmYyyy(val);
+                    asset.setPurchaseDate(pd);
+                    dynamicValues.put("Purchase Date", normalizeDateValue(val));
+                } catch (Exception ignored) {
+                    dynamicValues.put("Purchase Date", normalizeDateValue(val));
+                }
+                break;
             case "warrantystartdate":
             case "warrantyexpirydate":
             case "warrantyenddate":
             case "warrantydate":
                 String normalizedDate = normalizeDateValue(val);
-                String dateKey = normHeader.contains("end") || normHeader.contains("expiry")
-                        ? "Warranty End Date"
-                        : "Warranty Start Date";
+                boolean isEnd = normHeader.contains("end") || normHeader.contains("expiry");
+                String dateKey = isEnd ? "Warranty End Date" : "Warranty Start Date";
+                if (isEnd) {
+                    try {
+                        asset.setWarrantyEndDate(parseStrictDdMmYyyy(val));
+                    } catch (Exception ignored) {}
+                }
                 dynamicValues.put(dateKey, normalizedDate);
                 break;
 
