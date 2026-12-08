@@ -41,6 +41,7 @@
     "start": "react-scripts start",
     "backend:dev": "mvn -f ../backend/pom.xml spring-boot:run",
     "build": "react-scripts build",
+    "categories:reset-dev": "node scripts/reset-categories-dev.js",
     "test": "react-scripts test",
     "test:coverage": "react-scripts test --coverage --watchAll=false --passWithNoTests",
     "eject": "react-scripts eject",

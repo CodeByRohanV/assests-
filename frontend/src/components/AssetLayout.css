@@ -1,16 +1,18 @@
 @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700&display=swap');
 
 :root {
-  --primary: #0B7F72;
-  --primary-hover: #086358;
-  --primary-light: #E8F5F2;
+  --primary: #1D6774;
+  --primary-hover: #155560;
+  --primary-light: #E0F4F5;
+  --primary-tint: #EDF9F9;
   --text-primary: #0F172A;
   --text-secondary: #475569;
-  --text-muted: #94A3B8;
-  --bg-main: #F8FAFC;
+  --text-muted: #8A9FA8;
+  --bg-main: #F7FBFC;
   --bg-card: #FFFFFF;
-  --border-subtle: #E2E8F0;
-  --sidebar-width: 200px;
+  --border-subtle: #E2ECEE;
+  --border-light: #EDF3F5;
+  --sidebar-width: 220px;
 }
 
 * {
@@ -73,12 +75,27 @@ html, body, #root {
   text-decoration: none;
   color: var(--text-primary);
   width: 100%;
+  border-radius: 8px;
+}
+
+.asset-sidebar-logo-img {
+  height: 34px;
+  max-width: 160px;
+  object-fit: contain;
+  display: block;
+  border-radius: 8px;
+  transition: opacity 0.2s ease, transform 0.2s ease;
+}
+
+.asset-sidebar-logo-img:hover {
+  opacity: 0.92;
+  transform: scale(1.02);
 }
 
 .asset-brand-icon {
   width: 32px;
   height: 32px;
-  background: #0B7F72;
+  background: var(--primary);
   border-radius: 9px;
   display: flex;
   align-items: center;
@@ -87,7 +104,7 @@ html, body, #root {
   font-size: 18px;
   font-weight: 800;
   flex-shrink: 0;
-  box-shadow: 0 2px 6px rgba(11, 127, 114, 0.25);
+  box-shadow: 0 2px 6px rgba(29, 103, 116, 0.25);
 }
 
 .asset-brand-text {
@@ -118,30 +135,34 @@ html, body, #root {
   flex: 1;
   min-height: 0;
   padding: 12px 10px;
-  overflow: visible;
-  scrollbar-width: none;
-  -ms-overflow-style: none;
+  overflow-y: auto;
+  overflow-x: visible;
+  scrollbar-width: thin;
+  scrollbar-color: #cbd5e1 transparent;
   display: flex;
   flex-direction: column;
   gap: 3px;
 }
 
 .asset-sidebar-menu::-webkit-scrollbar {
-  display: none;
-  width: 0;
-  height: 0;
+  width: 4px;
+}
+
+.asset-sidebar-menu::-webkit-scrollbar-thumb {
+  background: #cbd5e1;
+  border-radius: 4px;
 }
 
 .asset-nav-item {
   display: flex;
   align-items: center;
-  padding: 8px 10px;
+  padding: 10px 12px;
   border-radius: 8px;
   color: var(--text-secondary);
   background: transparent;
   border: 1px solid transparent;
   text-decoration: none;
-  font-size: 13.5px;
+  font-size: 14.5px;
   font-weight: 500;
   cursor: pointer;
   width: 100%;
@@ -152,31 +173,35 @@ html, body, #root {
 }
 
 .asset-nav-item:hover {
-  background: #F1F5F9;
+  background: #F0F8F9;
   color: var(--text-primary);
 }
 
 .asset-nav-item.active {
-  background: var(--primary-light);
-  color: var(--primary);
-  font-weight: 600;
-  border-color: rgba(11, 127, 114, 0.2);
+  background: #e4f3f3 !important;
+  color: #1d6774 !important;
+  font-weight: 700 !important;
+  border-color: transparent !important;
+}
+
+.asset-nav-item.active .asset-nav-icon {
+  color: #1d6774 !important;
 }
 
 .asset-nav-item.requests-active {
-  background: #E8F5F2;
-  color: #0B7F72;
-  font-weight: 600;
+  background: #edf7f7 !important;
+  color: #1d6774 !important;
+  font-weight: 700 !important;
 }
 
 .asset-nav-icon {
-  font-size: 15px;
-  width: 18px;
+  font-size: 17px;
+  width: 20px;
   display: flex;
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
-  margin-right: 8px;
+  margin-right: 10px;
 }
 
 .asset-nav-label {
@@ -194,10 +219,103 @@ html, body, #root {
   flex-shrink: 0;
 }
 
+.asset-nav-chevron.expanded {
+  transform: rotate(90deg);
+  color: var(--primary);
+}
+
 .asset-nav-group:hover .asset-nav-chevron,
 .asset-nav-group.hovered .asset-nav-chevron {
-  color: #0B7F72;
+  color: var(--primary);
   transform: translateX(2px);
+}
+
+.asset-nav-group.active .asset-nav-chevron.expanded,
+.asset-nav-group:hover .asset-nav-chevron.expanded {
+  transform: rotate(90deg);
+}
+
+/* Sidebar Section Headers (WORKSPACE / ADMIN) */
+.asset-section-header {
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.8px;
+  color: #8A9FA8;
+  padding: 8px 10px 3px 10px;
+  margin-top: 4px;
+  user-select: none;
+}
+
+/* Indented Sidebar Sublist (Inside Active Module like Asset Register) */
+.asset-sidebar-sublist {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 2px 0 2px 8px;
+  margin: 2px 0 4px 18px;
+  border-left: 1.5px solid #e2e8f0;
+  animation: assetSublistIn 0.15s ease-out;
+}
+
+@keyframes assetSublistIn {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.asset-sidebar-subitem {
+  display: flex;
+  align-items: center;
+  padding: 7px 14px !important;
+  border-radius: 8px !important;
+  color: #475569 !important;
+  background: transparent !important;
+  border: none !important;
+  font-size: 13.5px !important;
+  font-weight: 500 !important;
+  cursor: pointer;
+  text-align: left;
+  width: 100%;
+  transition: all 0.15s ease;
+  font-family: inherit;
+  box-sizing: border-box;
+}
+
+.asset-sidebar-subitem:hover {
+  color: #1d6774 !important;
+  background: #f8fafc !important;
+}
+
+.asset-sidebar-subitem.active,
+.asset-sidebar-subitem.active:hover,
+.asset-sidebar-subitem.active:focus {
+  color: #1d6774 !important;
+  background: #f8fcfc !important;
+  font-weight: 700 !important;
+}
+
+.asset-sidebar-sublabel {
+  flex: 1;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.asset-flyout-header {
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.6px;
+  color: #8A9FA8;
+  padding: 4px 8px 6px 8px;
+  border-bottom: 1px solid var(--border-subtle);
+  margin-bottom: 3px;
 }
 
 .active-indicator {
@@ -221,8 +339,8 @@ html, body, #root {
   top: 0;
   left: calc(100% + 8px);
   background: #FFFFFF;
-  border: 1px solid #E2E8F0;
-  border-radius: 12px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 8px;
   box-shadow: 0 10px 25px -5px rgba(15, 23, 42, 0.12), 0 8px 10px -6px rgba(15, 23, 42, 0.06);
   padding: 6px;
   min-width: 200px;
@@ -244,6 +362,7 @@ html, body, #root {
 }
 
 .asset-nav-group:hover .asset-flyout-menu,
+.asset-nav-group.hovered .asset-flyout-menu,
 .asset-flyout-menu.visible {
   display: flex;
   animation: assetFlyoutIn 0.16s cubic-bezier(0.16, 1, 0.3, 1);
@@ -263,43 +382,32 @@ html, body, #root {
 .asset-flyout-item {
   display: flex;
   align-items: center;
-  gap: 10px;
   width: 100%;
-  padding: 9px 12px;
-  border-radius: 8px;
-  background: transparent;
-  border: none;
-  color: #334155;
-  font-size: 13.5px;
-  font-weight: 500;
+  padding: 8px 14px !important;
+  border-radius: 8px !important;
+  background: transparent !important;
+  border: none !important;
+  color: #475569 !important;
+  font-size: 13.5px !important;
+  font-weight: 500 !important;
   cursor: pointer;
   text-align: left;
-  transition: all 0.12s ease;
+  transition: all 0.15s ease;
   font-family: inherit;
   box-sizing: border-box;
 }
 
 .asset-flyout-item:hover {
-  background: #F8FAFC;
-  color: #0F172A;
+  background: #f0f8f8 !important;
+  color: #1d6774 !important;
 }
 
-.asset-flyout-item.active {
-  background: #E8F5F2;
-  color: #0B7F72;
-  font-weight: 600;
-}
-
-.asset-flyout-icon {
-  font-size: 16px;
-  color: #64748B;
-  flex-shrink: 0;
-  transition: color 0.12s ease;
-}
-
-.asset-flyout-item:hover .asset-flyout-icon,
-.asset-flyout-item.active .asset-flyout-icon {
-  color: #0B7F72;
+.asset-flyout-item.active,
+.asset-flyout-item.active:hover,
+.asset-flyout-item.active:focus {
+  background: #edf7f7 !important;
+  color: #1d6774 !important;
+  font-weight: 700 !important;
 }
 
 .asset-flyout-label {
@@ -324,7 +432,7 @@ html, body, #root {
   font-size: 10px;
   text-transform: uppercase;
   letter-spacing: 0.5px;
-  border-radius: 6px;
+  border-radius: 8px;
   padding: 1px 6px;
   border: 1px solid #FDE68A;
 }
@@ -333,7 +441,7 @@ html, body, #root {
 .asset-sidebar-footer {
   padding: 8px 10px;
   border-top: 1px solid var(--border-subtle);
-  background: #FAFAFA;
+  background: #FFFFFF;
   display: flex;
   flex-direction: column;
   flex-shrink: 0;
@@ -390,7 +498,7 @@ html, body, #root {
   color: var(--text-muted);
   font-size: 14px;
   padding: 4px;
-  border-radius: 4px;
+  border-radius: 8px;
   cursor: pointer;
   display: flex;
   align-items: center;
@@ -442,6 +550,17 @@ html, body, #root {
   display: flex !important;
   flex-direction: column !important;
   overflow: hidden !important;
+}
+
+.asset-content-body > .asset-dashboard-scroll {
+  overflow-y: auto !important;
+  overflow-x: hidden !important;
+  padding-right: 4px;
+}
+
+.asset-content-body > .asset-import-container {
+  overflow-y: hidden !important;
+  overflow-x: hidden !important;
 }
 
 .asset-master,
@@ -499,7 +618,24 @@ html, body, #root {
   position: sticky !important;
   top: 0 !important;
   z-index: 10 !important;
-  background: #f8fafc !important;
+  background: #F7FBFA !important;
+  color: #546E7A !important;
+  border-bottom: 1px solid #E5EEF0 !important;
+}
+
+/* Hover and Selected Row Styling matching modern Assets reference */
+.asset-table tbody tr:hover td,
+.enterprise-table tbody tr:hover td {
+  background: #F7FBFB !important;
+}
+
+.asset-table tbody tr.selected td,
+.asset-table tbody tr.row-selected td,
+.asset-table tbody tr:has(input[type="checkbox"]:checked) td,
+.enterprise-table tbody tr.selected td,
+.enterprise-table tbody tr.row-selected td,
+.enterprise-table tbody tr:has(input[type="checkbox"]:checked) td {
+  background: var(--primary-tint) !important;
 }
 
 /* Docked bottom pagination */

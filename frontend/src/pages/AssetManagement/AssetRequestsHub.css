@@ -8,7 +8,7 @@
   -ms-overflow-style: none;
   display: flex;
   flex-direction: column;
-  background: #F8FAFC;
+  background: #F7FBFC;
   font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
   box-sizing: border-box;
 }
@@ -58,7 +58,7 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  background: #0B7F72;
+  background: #1D6774;
   color: #FFFFFF;
   border: none;
   border-radius: 6px;
@@ -67,16 +67,16 @@
   font-size: 13px;
   font-weight: 600;
   cursor: pointer;
-  box-shadow: 0 1px 2px rgba(11, 127, 114, 0.2);
+  box-shadow: 0 1px 2px rgba(29, 103, 116, 0.2);
   transition: all 0.15s ease;
   white-space: nowrap;
   flex-shrink: 0;
 }
 
 .arh-new-request-btn:hover {
-  background: #086358;
+  background: #155560;
   transform: translateY(-1px);
-  box-shadow: 0 3px 8px rgba(11, 127, 114, 0.25);
+  box-shadow: 0 3px 8px rgba(29, 103, 116, 0.25);
 }
 
 .arh-new-request-btn:active {
@@ -169,16 +169,16 @@
   padding: 8px 14px;
   font-size: 11px;
   font-weight: 700;
-  color: #64748B;
+  color: #546E7A;
   letter-spacing: 0.5px;
-  border-bottom: 1px solid #E2E8F0;
-  background: #FAFAFA;
+  border-bottom: 1px solid #E5EEF0;
+  background: #F7FBFA;
   text-transform: uppercase;
 }
 
 .arh-table td {
   padding: 7px 14px;
-  border-bottom: 1px solid #F1F5F9;
+  border-bottom: 1px solid #EDF3F5;
   vertical-align: middle;
   font-size: 12.5px;
   color: #334155;
@@ -190,7 +190,12 @@
 }
 
 .arh-table tr:hover td {
-  background: #F8FAFC;
+  background: #F7FBFB;
+}
+
+.arh-table tr.selected td,
+.arh-table tr:has(input[type="checkbox"]:checked) td {
+  background: #EDF9F9 !important;
 }
 
 /* Request Item Cell */
@@ -392,7 +397,7 @@
 
 .arh-modal-box {
   background: #FFFFFF;
-  border-radius: 10px;
+  border-radius: 8px;
   width: 480px;
   max-width: 95vw;
   box-shadow: 0 12px 32px rgba(15, 23, 42, 0.15);

@@ -18,14 +18,21 @@
     --fw-normal: 400;
     --fw-semibold: 600;
 
-    /* Brand Palette */
-    --color-text-primary: #01144A;
-    --color-highlight: #2563eb;
-    --color-cta: #1d4ed8;
-    --color-cta-hover: #1e40af;
-    --color-bg-light: #f8fafc;
+    /* Brand Palette matching modern Assets reference */
+    --color-text-primary: #0F172A;
+    --color-highlight: #1D6774;
+    --color-cta: #1D6774;
+    --color-cta-hover: #155560;
+    --color-bg-light: #F7FBFC;
     --color-bg-dark: #0A0F44;
     --color-bg-light-dark: #2A3D73;
+    --primary: #1D6774;
+    --primary-hover: #155560;
+    --primary-light: #E0F4F5;
+    --primary-tint: #EDF9F9;
+    --bg-main: #F7FBFC;
+    --bg-card: #FFFFFF;
+    --border-subtle: #E2ECEE;
 }
 
 /* Smooth Scrolling */
@@ -51,7 +58,7 @@ body {
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
     overflow: hidden;
-    background-color: #f8fafc !important;
+    background-color: #F7FBFC !important;
 }
 
 code {
@@ -113,7 +120,7 @@ textarea {
 .react-datepicker {
     box-shadow: 0 10px 25px -4px rgba(15, 23, 42, 0.1), 0 4px 10px -2px rgba(15, 23, 42, 0.05) !important;
     border: 1px solid #e2e8f0 !important;
-    border-radius: 12px !important;
+    border-radius: 8px !important;
     font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif !important;
     background: #ffffff !important;
     padding: 10px 10px 12px 10px !important;
@@ -333,7 +340,7 @@ body .react-datepicker,
     width: 242px !important;
     background: #ffffff !important;
     border: 1px solid #e2e8f0 !important;
-    border-radius: 12px !important;
+    border-radius: 8px !important;
     box-shadow: 0 10px 25px -4px rgba(15, 23, 42, 0.1), 0 4px 10px -2px rgba(15, 23, 42, 0.05) !important;
     padding: 10px 10px 12px 10px !important;
     font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif !important;

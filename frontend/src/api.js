@@ -12,15 +12,15 @@ sessionStorage.getItem = function (key) {
 };
 
 const getApiBaseUrl = () => {
+  if (process.env.REACT_APP_API_BASE_URL) {
+    return process.env.REACT_APP_API_BASE_URL;
+  }
+
   const { protocol, hostname, port } = window.location;
 
   if (hostname.includes('localhost') || hostname === '127.0.0.1') {
-    // Always route to local backend on port 8082
-    return `${protocol}//localhost:8082/api`;
-  }
-
-  if (process.env.REACT_APP_API_BASE_URL) {
-    return process.env.REACT_APP_API_BASE_URL;
+    // Always route to local backend on port 8084
+    return `${protocol}//localhost:8084/api`;
   }
 
   const portStr = port ? `:${port}` : '';
@@ -52,9 +52,9 @@ api.interceptors.request.use(
 
     const url = config.url || "";
     const isCandidateOnboarding = url.includes("/v1/auth/") ||
-                                  url.includes("/v1/applicants") ||
-                                  url.includes("/v1/preonboarding") ||
-                                  window.location.pathname.startsWith("/onboarding");
+      url.includes("/v1/applicants") ||
+      url.includes("/v1/preonboarding") ||
+      window.location.pathname.startsWith("/onboarding");
 
     // For candidate onboarding, prioritize applicant JWT token stored in sessionStorage
     const applicantToken = sessionStorage.getItem("token");
@@ -73,7 +73,16 @@ api.interceptors.request.use(
       config.headers.Authorization = `Bearer ${token}`;
     }
 
-    const tenant = getTenantSubdomain();
+    let tokenTenant = sessionStorage.getItem("tenantId") || localStorage.getItem("tenantId");
+    if (!tokenTenant && rawToken && rawToken.split(".").length === 3) {
+      try {
+        const claims = JSON.parse(atob(rawToken.split(".")[1].replace(/-/g, "+").replace(/_/g, "/")));
+        tokenTenant = claims.tenant || claims.tenantId || claims.tenantCode || "";
+      } catch (e) {
+        // Ignore malformed token
+      }
+    }
+    const tenant = (tokenTenant && String(tokenTenant).trim()) || getTenantSubdomain();
     if (tenant) {
       config.headers["X-Tenant-ID"] = tenant;
       config.headers["tenant-id"] = tenant;
@@ -104,13 +113,36 @@ const NON_CRITICAL_401_PATHS = [
 api.interceptors.response.use(
   (response) => response,
   (error) => {
-    if (error.response?.status === 401) {
+    const status = error.response?.status;
+    const errText = error.response?.data?.error || error.response?.data?.message || '';
+    const isLocalStandalone = typeof window !== 'undefined' &&
+      (window.location.hostname.includes('localhost') || window.location.hostname === '127.0.0.1');
+
+    if (isLocalStandalone && (status === 401 || (status === 403 && String(errText).includes('Cross-tenant access denied')))) {
+      const originalConfig = error.config;
+      const currentAuth = originalConfig?.headers?.Authorization || '';
+      if (originalConfig && !originalConfig._devFallbackRetried && !currentAuth.includes('standalone-dev-token')) {
+        originalConfig._devFallbackRetried = true;
+        sessionStorage.setItem('token', 'standalone-dev-token');
+        sessionStorage.setItem('scaloz_token', 'standalone-dev-token');
+        localStorage.removeItem('scaloz_token');
+        localStorage.removeItem('token');
+        originalConfig.headers = {
+          ...originalConfig.headers,
+          Authorization: 'Bearer standalone-dev-token',
+        };
+        console.warn('[Standalone] Stale/mismatched token cleared; retrying with standalone-dev-token:', originalConfig.url);
+        return api(originalConfig);
+      }
+    }
+
+    if (status === 401) {
       const requestUrl = error.config?.url || '';
       const isCandidateOnboarding = requestUrl.includes('/v1/auth/send-otp') ||
-                                    requestUrl.includes('/v1/auth/verify-otp') ||
-                                    requestUrl.includes('/v1/applicants') ||
-                                    requestUrl.includes('/v1/preonboarding') ||
-                                    window.location.pathname.startsWith('/onboarding');
+        requestUrl.includes('/v1/auth/verify-otp') ||
+        requestUrl.includes('/v1/applicants') ||
+        requestUrl.includes('/v1/preonboarding') ||
+        window.location.pathname.startsWith('/onboarding');
 
       if (isCandidateOnboarding) {
         console.warn('[Onboarding] 401 on candidate onboarding route, skipping SSO redirect:', requestUrl);
@@ -118,14 +150,13 @@ api.interceptors.response.use(
       }
 
       const isNonCritical = NON_CRITICAL_401_PATHS.some(p => requestUrl.includes(p));
-      
+
       if (isNonCritical) {
         // Log but don't force logout — these are optional dashboard/asset widgets
         console.warn('[SSO] 401 on non-critical endpoint, ignoring:', requestUrl);
         return Promise.reject(error);
       }
 
-      const isLocalStandalone = window.location.hostname.includes('localhost') || window.location.hostname === '127.0.0.1';
       if (isLocalStandalone) {
         console.warn('[Standalone] 401 in standalone mode, skipping IAM redirect:', requestUrl);
         return Promise.reject(error);

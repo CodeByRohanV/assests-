@@ -156,7 +156,7 @@ const ToastNotification = ({ isOpen, onClose, message, type = 'success', duratio
                 right: '20px',
                 zIndex: 999999,
                 backgroundColor: '#ffffff',
-                borderRadius: '12px',
+                borderRadius: '8px',
                 boxShadow: '0 8px 30px rgba(0,0,0,0.13), 0 2px 8px rgba(0,0,0,0.07)',
                 minWidth: '300px',
                 maxWidth: '380px',

@@ -95,7 +95,7 @@
 }
 
 .tab-button.active {
-    background: #0B3D91;
+    background: #1D6774;
     color: white;
 }
 
@@ -172,7 +172,7 @@
 }
 
 .calendar-header-banner {
-    background: #0B3D91 !important;
+    background: #1D6774 !important;
     padding: 18px 15px !important;
     display: flex !important;
     align-items: center !important;
@@ -313,7 +313,7 @@
 }
 
 .react-datepicker__day--selected {
-    background: #0B3D91 !important;
+    background: #1D6774 !important;
     color: white !important;
     box-shadow: 0 4px 12px rgba(20, 184, 166, 0.4) !important;
 }

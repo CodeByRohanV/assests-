@@ -1,7 +1,11 @@
 import React, { useEffect, useState, useCallback } from 'react';
 import { PieChart, Pie, Cell, ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Tooltip, CartesianGrid } from 'recharts';
 import api from "../../api";
-const CHART_COLORS = ['#1d4ed8', '#14b8a6', '#f59e0b', '#8b5cf6', '#ef4444', '#10b981', '#f97316', '#3b82f6', '#e11d48', '#eab308'];
+import AssetDistributionCard from './AssetDistributionCard';
+import InventoryAvailabilityCard from './InventoryAvailabilityCard';
+import NeedsAttentionPanel from './NeedsAttentionPanel';
+import IdleStockWidget from './IdleStockWidget';
+const CHART_COLORS = ['#135d66', '#1d6774', '#38a3b0', '#5ec2cc', '#8ecae6', '#1e293b', '#475569', '#64748b', '#94a3b8', '#cbd5e1'];
 const formatINR = (value) => {
     if (value === null || value === undefined) return '₹0';
     const num = Number(value);
@@ -62,16 +66,28 @@ const SimpleCalendar = ({ allocations = [] }) => {
  
     const getEventsForDay = (dayNum) => {
         const events = [];
+        const targetYear = currentDate.getFullYear();
+        const targetMonth = currentDate.getMonth() + 1;
         allocations.forEach(alloc => {
             if (!alloc.allocationDate) return;
-            const dateStr = alloc.allocationDate.includes('T') ? alloc.allocationDate : `${alloc.allocationDate}T00:00:00`;
-            const d = new Date(dateStr);
-            if (d.getDate() === dayNum && d.getMonth() === currentDate.getMonth() && d.getFullYear() === currentDate.getFullYear()) {
-                const empName = alloc.employee ? `${alloc.employee.firstName} ${alloc.employee.lastName}` : 'Unknown';
-                const assetCat = alloc.asset?.category?.name || 'Uncategorized';
-                const assetModel = alloc.asset?.assetModelName || alloc.asset?.serialNumber || '';
+            const datePart = String(alloc.allocationDate).split('T')[0];
+            const parts = datePart.split('-').map(Number);
+            if (parts.length !== 3 || parts.some(isNaN)) return;
+            const [y, m, d] = parts;
+            if (d === dayNum && m === targetMonth && y === targetYear) {
+                const empName = alloc.employee ? `${alloc.employee.firstName || ''} ${alloc.employee.lastName || ''}`.trim() || 'Unknown' : 'Unknown';
+                const assetCat = alloc.asset?.category?.name
+                    || alloc.asset?.dynamicValues?.['Asset Category']
+                    || alloc.asset?.dynamicValues?.Category
+                    || 'Uncategorized';
+                const assetModel = alloc.asset?.assetModelName
+                    || alloc.asset?.dynamicValues?.['Asset Model']
+                    || alloc.asset?.dynamicValues?.['Asset Model Name']
+                    || alloc.asset?.dynamicValues?.Model
+                    || alloc.asset?.serialNumber
+                    || '';
                 const modelStr = assetModel ? ` (${assetModel})` : '';
-                events.push({ type: 'asset', label: `${empName} - ${assetCat}${modelStr}`, category: assetCat, employee: empName, model: assetModel, fullDate: alloc.allocationDate });
+                events.push({ type: 'asset', label: `${empName} - ${assetCat}${modelStr}`, category: assetCat, employee: empName, model: assetModel, fullDate: datePart });
             }
         });
         return events;
@@ -103,7 +119,6 @@ const SimpleCalendar = ({ allocations = [] }) => {
         <div style={{ display: 'flex', flexDirection: 'column', width: '100%', height: '100%', justifyContent: 'space-between' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px', flexShrink: 0 }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                    <i className="bi bi-calendar3" style={{ color: '#0B7F72', fontSize: '0.85rem' }}></i>
                     <span style={{ fontWeight: 700, color: '#0f172a', fontSize: '0.88rem', whiteSpace: 'nowrap' }}>Asset Allocation Calendar</span>
                 </div>
                
@@ -114,8 +129,8 @@ const SimpleCalendar = ({ allocations = [] }) => {
                 </div>
             </div>
 
-            <div style={{ border: '1px solid #e2e8f0', borderRadius: '8px', overflow: 'hidden', background: '#fff', flexShrink: 0 }}>
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, 1fr)', background: '#f8fafc', borderBottom: '1px solid #e2e8f0' }}>
+            <div style={{ border: '1px solid #e2e8f0', borderRadius: '8px', overflow: 'visible', background: '#fff', flexShrink: 0 }}>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, 1fr)', background: '#f8fafc', borderBottom: '1px solid #e2e8f0', borderTopLeftRadius: '7px', borderTopRightRadius: '7px' }}>
                     {weekDays.map(day => (
                         <div key={day} style={{ padding: '5px 2px', textAlign: 'center', fontSize: '0.65rem', fontWeight: 700, color: '#64748b', letterSpacing: '0.5px' }}>
                             {day}
@@ -128,6 +143,21 @@ const SimpleCalendar = ({ allocations = [] }) => {
                     ))}
                     {[...Array(days)].map((_, i) => {
                         const dayNum = i + 1;
+                        const cellIndex = firstDay + i;
+                        const rowIndex = Math.floor(cellIndex / 7);
+                        const colIndex = cellIndex % 7;
+                        const showBelow = rowIndex === 0;
+                        const tooltipHorizontal = colIndex === 0
+                            ? { left: '0px', transform: 'none' }
+                            : colIndex === 6
+                                ? { right: '0px', left: 'auto', transform: 'none' }
+                                : { left: '50%', transform: 'translateX(-50%)' };
+                        const arrowHorizontal = colIndex === 0
+                            ? { left: '14px', transform: 'none' }
+                            : colIndex === 6
+                                ? { right: '14px', left: 'auto', transform: 'none' }
+                                : { left: '50%', transform: 'translateX(-50%)' };
+
                         const events = getEventsForDay(dayNum);
                         const isToday = dayNum === new Date().getDate() && currentDate.getMonth() === new Date().getMonth() && currentDate.getFullYear() === new Date().getFullYear();
                         const heatmapColor = getHeatmapColor(events.length);
@@ -136,12 +166,14 @@ const SimpleCalendar = ({ allocations = [] }) => {
                         const categoryCounts = {};
                         events.forEach(e => { categoryCounts[e.category] = (categoryCounts[e.category] || 0) + 1; });
                         const aggTooltip = Object.entries(categoryCounts).map(([cat, count]) => ({ cat, count }));
+                        const dateLabel = `${dayNum} ${monthNames[currentDate.getMonth()]} ${currentDate.getFullYear()}`;
                        
                         return (
                             <div
                                 key={dayNum}
                                 onMouseEnter={() => setHoveredDay(dayNum)}
                                 onMouseLeave={() => setHoveredDay(null)}
+                                onClick={() => hasEvents && setSelectedDayData({ dateLabel, events })}
                                 style={{
                                     position: 'relative',
                                     borderRight: '1px solid #f1f5f9',
@@ -152,7 +184,8 @@ const SimpleCalendar = ({ allocations = [] }) => {
                                     display: 'flex',
                                     alignItems: 'center',
                                     justifyContent: 'center',
-                                    transition: 'background-color 0.15s ease'
+                                    transition: 'background-color 0.15s ease',
+                                    zIndex: hoveredDay === dayNum ? 30 : 1
                                 }}
                             >
                                 <div style={{
@@ -175,10 +208,10 @@ const SimpleCalendar = ({ allocations = [] }) => {
                                 {hoveredDay === dayNum && hasEvents && (
                                     <div style={{
                                         position: 'absolute',
-                                        bottom: '100%',
-                                        left: '50%',
-                                        transform: 'translateX(-50%)',
-                                        marginBottom: '6px',
+                                        ...(showBelow
+                                            ? { top: '100%', marginTop: '6px' }
+                                            : { bottom: '100%', marginBottom: '6px' }),
+                                        ...tooltipHorizontal,
                                         background: '#fff',
                                         border: '1px solid #e2e8f0',
                                         color: '#1e293b',
@@ -188,11 +221,12 @@ const SimpleCalendar = ({ allocations = [] }) => {
                                         fontWeight: 500,
                                         whiteSpace: 'nowrap',
                                         zIndex: 50,
+                                        pointerEvents: 'none',
                                         boxShadow: '0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05)',
-                                        minWidth: '160px'
+                                        minWidth: '165px'
                                     }}>
                                         <div style={{ marginBottom: '6px', paddingBottom: '6px', borderBottom: '1px solid #f1f5f9', color: '#0f172a', fontSize: '0.75rem', fontWeight: 700 }}>
-                                            {events.length} Items Allocated
+                                            {events.length} {events.length === 1 ? 'Item' : 'Items'} Allocated
                                         </div>
                                         <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
                                             {aggTooltip.map((item, idx) => (
@@ -206,8 +240,17 @@ const SimpleCalendar = ({ allocations = [] }) => {
                                             ))}
                                         </div>
                                         {/* Tooltip pointer */}
-                                        <div style={{ position: 'absolute', top: '100%', left: '50%', transform: 'translateX(-50%)', borderWidth: '6px', borderStyle: 'solid', borderColor: '#fff transparent transparent transparent', zIndex: 2 }}></div>
-                                        <div style={{ position: 'absolute', top: '100%', left: '50%', transform: 'translateX(-50%)', borderWidth: '7px', borderStyle: 'solid', borderColor: '#e2e8f0 transparent transparent transparent', zIndex: 1, marginTop: '1px' }}></div>
+                                        {showBelow ? (
+                                            <>
+                                                <div style={{ position: 'absolute', bottom: '100%', ...arrowHorizontal, borderWidth: '6px', borderStyle: 'solid', borderColor: 'transparent transparent #fff transparent', zIndex: 2 }}></div>
+                                                <div style={{ position: 'absolute', bottom: '100%', ...arrowHorizontal, borderWidth: '7px', borderStyle: 'solid', borderColor: 'transparent transparent #e2e8f0 transparent', zIndex: 1, marginBottom: '1px' }}></div>
+                                            </>
+                                        ) : (
+                                            <>
+                                                <div style={{ position: 'absolute', top: '100%', ...arrowHorizontal, borderWidth: '6px', borderStyle: 'solid', borderColor: '#fff transparent transparent transparent', zIndex: 2 }}></div>
+                                                <div style={{ position: 'absolute', top: '100%', ...arrowHorizontal, borderWidth: '7px', borderStyle: 'solid', borderColor: '#e2e8f0 transparent transparent transparent', zIndex: 1, marginTop: '1px' }}></div>
+                                            </>
+                                        )}
                                     </div>
                                 )}
                             </div>
@@ -224,6 +267,76 @@ const SimpleCalendar = ({ allocations = [] }) => {
                 </div>
                 <span>More</span>
             </div>
+
+            {selectedDayData && (
+                <div
+                    onClick={() => setSelectedDayData(null)}
+                    style={{
+                        position: 'fixed',
+                        inset: 0,
+                        background: 'rgba(15, 23, 42, 0.35)',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        zIndex: 1000,
+                        padding: '16px'
+                    }}
+                >
+                    <div
+                        onClick={(e) => e.stopPropagation()}
+                        style={{
+                            background: '#ffffff',
+                            border: '1px solid #e2e8f0',
+                            borderRadius: '8px',
+                            width: '100%',
+                            maxWidth: '420px',
+                            padding: '16px 18px',
+                            boxShadow: '0 20px 25px -5px rgba(0, 0, 0, 0.1)'
+                        }}
+                    >
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px', paddingBottom: '10px', borderBottom: '1px solid #f1f5f9' }}>
+                            <div>
+                                <div style={{ fontSize: '0.92rem', fontWeight: 700, color: '#0f172a' }}>Allocations on {selectedDayData.dateLabel}</div>
+                                <div style={{ fontSize: '0.75rem', color: '#64748b', marginTop: '2px' }}>{selectedDayData.events.length} {selectedDayData.events.length === 1 ? 'asset' : 'assets'} allocated</div>
+                            </div>
+                            <button
+                                onClick={() => setSelectedDayData(null)}
+                                style={{ border: 'none', background: '#f1f5f9', color: '#475569', borderRadius: '6px', width: '28px', height: '28px', cursor: 'pointer', fontWeight: 700 }}
+                                aria-label="Close"
+                            >
+                                ×
+                            </button>
+                        </div>
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', maxHeight: '240px', overflowY: 'auto', marginBottom: '14px' }}>
+                            {selectedDayData.events.map((ev, idx) => (
+                                <div key={idx} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '8px 10px', borderRadius: '6px', background: '#f8fafc', border: '1px solid #f1f5f9', gap: '10px' }}>
+                                    <div style={{ minWidth: 0 }}>
+                                        <div style={{ fontSize: '0.8rem', fontWeight: 600, color: '#0f172a', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{ev.employee}</div>
+                                        <div style={{ fontSize: '0.72rem', color: '#64748b', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{ev.model || ev.category}</div>
+                                    </div>
+                                    <span style={{ fontSize: '0.7rem', fontWeight: 600, color: '#135d66', background: '#f0fdfa', border: '1px solid #ccfbf1', padding: '2px 8px', borderRadius: '999px', flexShrink: 0 }}>
+                                        {ev.category}
+                                    </span>
+                                </div>
+                            ))}
+                        </div>
+                        <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px' }}>
+                            <button
+                                onClick={() => downloadCSV(selectedDayData.events, selectedDayData.dateLabel)}
+                                style={{ border: '1px solid #e2e8f0', background: '#ffffff', color: '#334155', borderRadius: '6px', padding: '6px 12px', fontSize: '0.76rem', fontWeight: 600, cursor: 'pointer' }}
+                            >
+                                Export CSV
+                            </button>
+                            <button
+                                onClick={() => setSelectedDayData(null)}
+                                style={{ border: 'none', background: '#135d66', color: '#ffffff', borderRadius: '6px', padding: '6px 14px', fontSize: '0.76rem', fontWeight: 600, cursor: 'pointer' }}
+                            >
+                                Close
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            )}
         </div>
     );
 };
@@ -327,6 +440,76 @@ const AssetDashboardNew = () => {
     const totalChartAssets = React.useMemo(() => {
         return chartData.reduce((sum, item) => sum + item.value, 0);
     }, [chartData]);
+
+    const { distributionCategories, distributionSites } = React.useMemo(() => {
+        const hasSummaryCats = summary?.parentCategoryDistribution && Object.keys(summary.parentCategoryDistribution).length > 0;
+        const hasSummarySites = summary?.siteDistribution && Object.keys(summary.siteDistribution).length > 0;
+
+        if (hasSummaryCats && hasSummarySites) {
+            return {
+                distributionCategories: summary.parentCategoryDistribution,
+                distributionSites: summary.siteDistribution
+            };
+        }
+
+        const catMap = {};
+        const siteMap = {};
+        (allAssets || []).forEach(a => {
+            const catName = (a.category?.parentCategory?.name || a.category?.name || 'Uncategorized').trim() || 'Uncategorized';
+            catMap[catName] = (catMap[catName] || 0) + 1;
+
+            const siteName = (a.dynamicValues?.['Location'] || a.location || 'Unassigned').trim() || 'Unassigned';
+            siteMap[siteName] = (siteMap[siteName] || 0) + 1;
+        });
+
+        return {
+            distributionCategories: hasSummaryCats ? summary.parentCategoryDistribution : catMap,
+            distributionSites: hasSummarySites ? summary.siteDistribution : siteMap
+        };
+    }, [summary, allAssets]);
+
+    const availabilityByCategory = React.useMemo(() => {
+        if (Array.isArray(summary?.inventoryAvailabilityByCategory) && summary.inventoryAvailabilityByCategory.length > 0) {
+            return summary.inventoryAvailabilityByCategory;
+        }
+
+        const map = {};
+        (allAssets || []).forEach(a => {
+            const catName = (a.category?.parentCategory?.name || a.category?.name || 'Uncategorized').trim() || 'Uncategorized';
+            if (!map[catName]) {
+                map[catName] = {
+                    category: catName,
+                    inUseCount: 0,
+                    availableCount: 0,
+                    maintenanceOtherCount: 0,
+                    totalCount: 0,
+                    inUseValue: 0,
+                    availableValue: 0,
+                    maintenanceOtherValue: 0,
+                    totalValue: 0
+                };
+            }
+            const rawPrice = a.price ?? a.acquisitionCost ?? a.dynamicValues?.['Price'] ?? a.dynamicValues?.['Cost'] ?? 0;
+            const numPrice = parseFloat(String(rawPrice).replace(/[^0-9.]/g, '')) || 0;
+            const statusStr = String(a.lifecycleState || a.status || a.dynamicValues?.['Status'] || '').toUpperCase();
+            const entry = map[catName];
+
+            if (statusStr.includes('REPAIR') || statusStr.includes('MAINTEN') || statusStr.includes('DAMAG') || statusStr.includes('LOST')) {
+                entry.maintenanceOtherCount += 1;
+                entry.maintenanceOtherValue += numPrice;
+            } else if (statusStr.includes('ALLOCAT') || statusStr.includes('ASSIGN') || statusStr.includes('IN_USE') || statusStr.includes('INUSE') || Boolean(a.assignedToEmployee)) {
+                entry.inUseCount += 1;
+                entry.inUseValue += numPrice;
+            } else {
+                entry.availableCount += 1;
+                entry.availableValue += numPrice;
+            }
+            entry.totalCount += 1;
+            entry.totalValue += numPrice;
+        });
+
+        return Object.values(map).sort((a, b) => b.totalCount - a.totalCount);
+    }, [summary, allAssets]);
  
     // Calculate new metrics from allAssets if summary doesn't have them
     const rentalCount = allAssets ? allAssets.filter(a => {
@@ -392,7 +575,7 @@ const AssetDashboardNew = () => {
         { key: 'assigned', label: 'Assigned', value: typeof assignedAssets === 'number' ? assignedAssets.toLocaleString('en-IN') : assignedAssets },
         { key: 'available', label: 'Available', value: typeof availableAssets === 'number' ? availableAssets.toLocaleString('en-IN') : availableAssets },
         { key: 'repair', label: 'In repair', value: typeof inRepairAssets === 'number' ? inRepairAssets.toLocaleString('en-IN') : inRepairAssets },
-        { key: 'value', label: 'Asset value', value: formatINR(totalAssetValue) },
+        { key: 'value', label: 'Assets Value', value: formatINR(totalAssetValue) },
     ];
 
     if (isLoadingKpis || loading) {
@@ -406,7 +589,7 @@ const AssetDashboardNew = () => {
                     {[...Array(5)].map((_, i) => (
                         <div key={i} style={{
                             background: '#ffffff',
-                            borderRadius: '12px',
+                            borderRadius: '8px',
                             border: '1px solid #e2e8f0',
                             padding: '16px 20px',
                             height: '84px',
@@ -425,7 +608,7 @@ const AssetDashboardNew = () => {
     }
 
     return (
-        <div style={{ height: '100%', display: 'flex', flexDirection: 'column', minHeight: 0, overflow: 'hidden' }}>
+        <div className="asset-dashboard-scroll" style={{ height: '100%', display: 'flex', flexDirection: 'column', minHeight: 0, overflowY: 'auto', overflowX: 'hidden', paddingBottom: '16px' }}>
             {/* ── Top 5 KPI Cards Row (Exact Match with Target UI) ─── */}
             <div style={{
                 display: 'grid',
@@ -439,7 +622,7 @@ const AssetDashboardNew = () => {
                         key={kpi.key}
                         style={{
                             background: '#ffffff',
-                            borderRadius: '12px',
+                            borderRadius: '8px',
                             border: '1px solid #e2e8f0',
                             padding: '16px 20px',
                             display: 'flex',
@@ -478,8 +661,26 @@ const AssetDashboardNew = () => {
                     </div>
                 ))}
             </div>
+            {/* ── Asset Distribution & Inventory Availability Row (2nd Row) ──── */}
+            {!loading && (
+                <div style={{
+                    display: 'grid',
+                    gridTemplateColumns: '1fr 1fr',
+                    gap: '16px',
+                    alignItems: 'stretch',
+                    marginBottom: '16px',
+                    flexShrink: 0
+                }}>
+                    <AssetDistributionCard
+                        categoryDistribution={distributionCategories}
+                        siteDistribution={distributionSites}
+                        totalAssets={typeof totalAssets === 'number' ? totalAssets : allAssets.length}
+                    />
+                    <InventoryAvailabilityCard availabilityData={availabilityByCategory} />
+                </div>
+            )}
 
-            {/* ── Two Column Layout for Calendar and Assets By Chart ──── */}
+            {/* ── Two Column Layout for Calendar and Assets By Chart (3rd Row) ──── */}
             {!loading && (
                 <div style={{
                     display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px', alignItems: 'start', marginBottom: '8px'
@@ -488,11 +689,11 @@ const AssetDashboardNew = () => {
                     {/* Calendar Column */}
                     <div style={{
                         background: '#fff',
-                        borderRadius: '12px',
+                        borderRadius: '8px',
                         border: '1px solid #e2e8f0',
                         padding: '16px 20px', boxShadow: '0 1px 3px rgba(0,0,0,0.02)', display: 'flex', flexDirection: 'column', height: '350px',
                         boxSizing: 'border-box',
-                        overflow: 'hidden'
+                        overflow: 'visible'
                     }}>
                         <SimpleCalendar allocations={allocationsList} />
                     </div>
@@ -500,7 +701,7 @@ const AssetDashboardNew = () => {
                     {/* Chart Column */}
                     <div style={{
                         background: '#fff',
-                        borderRadius: '12px',
+                        borderRadius: '8px',
                         border: '1px solid #e2e8f0',
                         padding: '16px 20px', boxShadow: '0 1px 3px rgba(0,0,0,0.02)', display: 'flex', flexDirection: 'column', height: '350px',
                         boxSizing: 'border-box',
@@ -634,6 +835,11 @@ const AssetDashboardNew = () => {
                     </div>
                 </div>
             )}
+            {/* ── Needs Attention & Idle Stock Row (Last Row, 50% / 50%) ──── */}
+            <div className="dashboard-bottom-split-row">
+                <NeedsAttentionPanel />
+                <IdleStockWidget />
+            </div>
         </div>
     );
 };

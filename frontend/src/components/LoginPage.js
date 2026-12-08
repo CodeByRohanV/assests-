@@ -1,6 +1,7 @@
 import React, { useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { redirectToLogin, getSSOToken, handleSSOCallback } from "../auth/SSOHandler";
+import assetLogo from "../assets/asset_logo.svg";
 
 function LoginPage() {
   const navigate = useNavigate();
@@ -30,6 +31,16 @@ function LoginPage() {
       fontFamily: "'Outfit', 'Inter', sans-serif",
       color: "#f8fafc"
     }}>
+      <div style={{
+        background: '#ffffff',
+        borderRadius: '8px',
+        padding: '12px 24px',
+        marginBottom: '28px',
+        boxShadow: '0 8px 24px rgba(0,0,0,0.25)'
+      }}>
+        <img src={assetLogo} alt="Assets" style={{ height: '36px', objectFit: 'contain', display: 'block', borderRadius: '8px' }} />
+      </div>
+
       {/* Premium subtle spinner */}
       <div className="sso-spinner" style={{
         width: "50px",

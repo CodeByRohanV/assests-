@@ -10,14 +10,14 @@
    DESIGN TOKENS
    ============================================ */
 :root {
-  --primary:     #0B3D91;
-  --secondary:   #1F6FEB;
-  --accent:      #00B3A4;
-  --bg:          #F5F7FA;
+  --primary:     #1D6774;
+  --secondary:   #155560;
+  --accent:      #0D9488;
+  --bg:          #F7FBFC;
   --white:       #FFFFFF;
-  --text:        #1F2937;
-  --text-muted:  #6B7280;
-  --border:      #E5E7EB;
+  --text:        #0F172A;
+  --text-muted:  #64748B;
+  --border:      #E2ECEE;
 }
 
 body {
@@ -741,28 +741,28 @@ body {
 .auth-icon-circle {
   width: 64px;
   height: 64px;
-  background: linear-gradient(135deg, #0B3D91, #1F6FEB);
+  background: linear-gradient(135deg, #1D6774, #155560);
   border-radius: 20px;
   display: flex;
   align-items: center;
   justify-content: center;
   color: white;
   margin: 0 auto 24px;
-  box-shadow: 0 8px 20px rgba(31,111,235,0.25);
+  box-shadow: 0 8px 20px rgba(29, 103, 116, 0.25);
 }
 
 /* Mail icon for "link sent" page */
 .auth-mail-icon {
   width: 80px;
   height: 80px;
-  background: linear-gradient(135deg, #0B3D91, #1F6FEB);
+  background: linear-gradient(135deg, #1D6774, #155560);
   border-radius: 50%;
   display: flex;
   align-items: center;
   justify-content: center;
   color: white;
   margin: 0 auto 28px;
-  box-shadow: 0 12px 28px rgba(31,111,235,0.25);
+  box-shadow: 0 12px 28px rgba(29, 103, 116, 0.25);
   animation: floatY 4s ease-in-out infinite;
 }
 

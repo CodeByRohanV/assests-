@@ -115,7 +115,7 @@ const AssetManagement = () => {
                             display: 'inline-flex',
                             background: '#F1F5F9',
                             padding: '4px',
-                            borderRadius: '10px',
+                            borderRadius: '8px',
                             border: '1px solid #E2E8F0'
                         }}>
                             {TOP_TABS.map(tab => {

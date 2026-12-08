@@ -355,14 +355,7 @@ const MaterialDatePicker = ({
             role="dialog"
             aria-modal="true"
           >
-            {/* Header */}
-            <div className="material-datepicker-header">
-              <h3 className="material-datepicker-title">{title}</h3>
-            </div>
-
-            <div className="material-datepicker-divider" />
-
-            {/* Outlined Field with Floating Notched Label (Exact Reference Style) */}
+            {/* Outlined Field with Floating Notched Label */}
             <div className="material-datepicker-input-group">
               <div className={`material-datepicker-notched-box ${errorMessage ? 'has-error' : ''}`}>
                 <span className="material-datepicker-notched-label">{label}</span>

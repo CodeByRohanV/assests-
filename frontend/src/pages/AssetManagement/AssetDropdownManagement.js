@@ -881,48 +881,61 @@ const AssetDropdownManagement = () => {
                         width: '100%',
                         marginBottom: '4px'
                     }}>
-                        {CATEGORIES.map(cat => (
-                            <button
-                                key={cat.key}
-                                onClick={() => setActiveCategory(cat.key)}
-                                style={{
-                                    padding: '10px 18px',
-                                    background: 'transparent',
-                                    border: 'none',
-                                    borderBottom: activeCategory === cat.key ? `2px solid ${cat.color}` : '2px solid transparent',
-                                    marginBottom: '-2px',
-                                    color: activeCategory === cat.key ? '#0B7F72' : '#64748b',
-                                    fontWeight: activeCategory === cat.key ? '600' : '500',
-                                    fontSize: '0.88rem',
-                                    cursor: 'pointer',
-                                    display: 'inline-flex',
-                                    alignItems: 'center',
-                                    gap: '8px',
-                                    transition: 'all 0.15s ease',
-                                    whiteSpace: 'nowrap'
-                                }}
-                            >
-                                <span style={{ display: 'inline-flex', alignItems: 'center', color: activeCategory === cat.key ? cat.color : '#94a3b8', fontSize: '1rem' }}>
-                                    {cat.icon}
-                                </span>
-                                <span>{cat.label}</span>
-                                <span style={{
-                                    background: activeCategory === cat.key ? '#E8F5F2' : '#f1f5f9',
-                                    color: activeCategory === cat.key ? '#0B7F72' : '#64748b',
-                                    padding: '2px 8px',
-                                    borderRadius: '10px',
-                                    fontSize: '0.72rem',
-                                    fontWeight: '600',
-                                    marginLeft: '4px'
-                                }}>
-                                    {options[cat.key]?.length || 0}
-                                </span>
-                            </button>
-                        ))}
+                        {[
+                            {
+                                key: 'TEMPLATE_COLUMN',
+                                label: 'Asset Template Columns',
+                                count: options.TEMPLATE_COLUMN?.length || 0
+                            },
+                            {
+                                key: 'DROPDOWN_OPTIONS',
+                                label: 'Dropdown Options',
+                                count: (options.STATUS?.length || 0) + (options.CONDITION?.length || 0) + (options.LOCATION?.length || 0)
+                            }
+                        ].map(tab => {
+                            const isTabActive = activeCategory === tab.key || (tab.key === 'DROPDOWN_OPTIONS' && activeCategory !== 'TEMPLATE_COLUMN');
+                            return (
+                                <button
+                                    key={tab.key}
+                                    onClick={() => setActiveCategory(tab.key)}
+                                    style={{
+                                        padding: '10px 18px',
+                                        background: 'transparent',
+                                        border: 'none',
+                                        borderBottom: isTabActive ? '2px solid #0B7F72' : '2px solid transparent',
+                                        marginBottom: '-2px',
+                                        color: isTabActive ? '#0B7F72' : '#64748b',
+                                        fontWeight: isTabActive ? '600' : '500',
+                                        fontSize: '0.88rem',
+                                        cursor: 'pointer',
+                                        display: 'inline-flex',
+                                        alignItems: 'center',
+                                        gap: '8px',
+                                        transition: 'all 0.15s ease',
+                                        whiteSpace: 'nowrap'
+                                    }}
+                                >
+                                    <span>{tab.label}</span>
+                                    <span style={{
+                                        background: isTabActive ? '#E8F5F2' : '#f1f5f9',
+                                        color: isTabActive ? '#0B7F72' : '#64748b',
+                                        padding: '2px 8px',
+                                        borderRadius: '8px',
+                                        fontSize: '0.72rem',
+                                        fontWeight: '600',
+                                        marginLeft: '4px'
+                                    }}>
+                                        {tab.count}
+                                    </span>
+                                </button>
+                            );
+                        })}
                     </div>
 
                     {/* Active Category Content */}
-                    {CATEGORIES.filter(c => c.key === activeCategory).map(cat => (
+                    {activeCategory === 'TEMPLATE_COLUMN' ? (() => {
+                        const cat = CATEGORIES.find(c => c.key === 'TEMPLATE_COLUMN');
+                        return (
                         <div
                             key={cat.key}
                             style={{
@@ -930,7 +943,7 @@ const AssetDropdownManagement = () => {
                                 flex: 1,
                                 minHeight: 0,
                                 border: '1px solid #e2e8f0',
-                                borderRadius: '12px',
+                                borderRadius: '8px',
                                 background: '#ffffff',
                                 boxShadow: '0 1px 3px rgba(0,0,0,0.02)',
                                 display: 'flex',
@@ -938,8 +951,7 @@ const AssetDropdownManagement = () => {
                                 overflow: 'hidden'
                             }}
                         >
-                            {cat.key === 'TEMPLATE_COLUMN' ? (
-                                <div style={{ padding: '16px 20px', display: 'flex', flexDirection: 'column', height: '100%', minHeight: 0, gap: '12px', overflow: 'hidden' }}>
+                            <div style={{ padding: '16px 20px', display: 'flex', flexDirection: 'column', height: '100%', minHeight: 0, gap: '12px', overflow: 'hidden' }}>
                                     {/* Header & Controls Bar */}
                                     <div style={{
                                         display: 'flex',
@@ -1363,9 +1375,24 @@ const AssetDropdownManagement = () => {
                                                                     placeholder="Column label..."
                                                                 />
                                                             ) : (
-                                                                <span style={{ fontSize: '0.88rem', fontWeight: '600', color: '#1e293b' }}>
-                                                                    {opt.value}
-                                                                </span>
+                                                                <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
+                                                                    <span style={{ fontSize: '0.88rem', fontWeight: '600', color: '#1e293b' }}>
+                                                                        {opt.value}
+                                                                    </span>
+                                                                    {opt.isCore && (
+                                                                        <span style={{
+                                                                            fontSize: '0.68rem',
+                                                                            fontWeight: '600',
+                                                                            color: '#475569',
+                                                                            background: '#f1f5f9',
+                                                                            border: '1px solid #e2e8f0',
+                                                                            borderRadius: '4px',
+                                                                            padding: '1px 6px'
+                                                                        }}>
+                                                                            Core
+                                                                        </span>
+                                                                    )}
+                                                                </div>
                                                             )}
                                                         </div>
 
@@ -1397,7 +1424,8 @@ const AssetDropdownManagement = () => {
                                                             ) : (
                                                                 <button
                                                                     type="button"
-                                                                    onClick={() => handleToggleMandatory(opt)}
+                                                                    onClick={() => opt.fieldKey !== 'SI_NO' && handleToggleMandatory(opt)}
+                                                                    disabled={opt.fieldKey === 'SI_NO'}
                                                                     style={{
                                                                         background: opt.mandatory ? '#fee2e2' : '#e0f2fe',
                                                                         color: opt.mandatory ? '#dc2626' : '#0369a1',
@@ -1406,13 +1434,14 @@ const AssetDropdownManagement = () => {
                                                                         padding: '3px 10px',
                                                                         fontSize: '0.74rem',
                                                                         fontWeight: '600',
-                                                                        cursor: 'pointer',
+                                                                        cursor: opt.fieldKey === 'SI_NO' ? 'not-allowed' : 'pointer',
+                                                                        opacity: opt.fieldKey === 'SI_NO' ? 0.65 : 1,
                                                                         display: 'inline-flex',
                                                                         alignItems: 'center',
                                                                         gap: '4px',
                                                                         transition: 'all 0.15s ease'
                                                                     }}
-                                                                    title="Click to toggle Mandatory / Optional"
+                                                                    title={opt.fieldKey === 'SI_NO' ? "Row numbering column is auto-generated and always optional" : "Click to toggle Mandatory / Optional"}
                                                                 >
                                                                     {opt.mandatory ? 'Mandatory *' : 'Optional'}
                                                                 </button>
@@ -1493,21 +1522,22 @@ const AssetDropdownManagement = () => {
                                                                     </button>
                                                                     <button
                                                                         type="button"
-                                                                        onClick={() => handleDelete(cat.key, opt.id)}
-                                                                        disabled={bulkEditMode || deletingId === opt.id || updatingOrder || updatingValue}
+                                                                        onClick={() => !opt.isCore && handleDelete(cat.key, opt.id)}
+                                                                        disabled={opt.isCore || bulkEditMode || deletingId === opt.id || updatingOrder || updatingValue}
                                                                         style={{
-                                                                            background: '#fef2f2',
-                                                                            border: '1px solid #fecaca',
-                                                                            color: '#ef4444',
+                                                                            background: opt.isCore ? '#f8fafc' : '#fef2f2',
+                                                                            border: opt.isCore ? '1px solid #e2e8f0' : '1px solid #fecaca',
+                                                                            color: opt.isCore ? '#94a3b8' : '#ef4444',
                                                                             padding: '5px 8px',
                                                                             borderRadius: '6px',
                                                                             fontSize: '0.78rem',
-                                                                            cursor: bulkEditMode || deletingId === opt.id || updatingOrder || updatingValue ? 'not-allowed' : 'pointer',
+                                                                            cursor: opt.isCore || bulkEditMode || deletingId === opt.id || updatingOrder || updatingValue ? 'not-allowed' : 'pointer',
+                                                                            opacity: opt.isCore ? 0.6 : 1,
                                                                             display: 'inline-flex',
                                                                             alignItems: 'center',
                                                                             transition: 'all 0.15s ease'
                                                                         }}
-                                                                        title="Delete column"
+                                                                        title={opt.isCore ? "Core system column cannot be deleted (you can still rename or reorder it)" : "Delete column"}
                                                                     >
                                                                         <FiTrash2 style={{ fontSize: '0.82rem' }} />
                                                                     </button>
@@ -1520,79 +1550,200 @@ const AssetDropdownManagement = () => {
                                         )}
                                     </div>
                                 </div>
-                            ) : (
-                                <>
-                                    {/* Card Body - Add New Form for STATUS, CONDITION, LOCATION */}
-                                    <div className="ealm-dropdown-card-body" style={{ padding: '16px 20px', borderBottom: '1px solid #e2e8f0', background: '#f8fafc', flexShrink: 0 }}>
-                                        <div>
-                                            <p style={{ margin: '0 0 10px 0', fontSize: '0.85rem', color: '#64748b' }}>{cat.description}</p>
-                                            <div className="ealm-dropdown-add-form" style={{ display: 'flex', gap: '12px' }}>
-                                                <input
-                                                    type="text"
-                                                    value={newValue[cat.key]}
-                                                    onChange={(e) => setNewValue({ ...newValue, [cat.key]: e.target.value })}
-                                                    onKeyDown={(e) => {
-                                                        if (e.key === 'Enter' && !savingKey && newValue[cat.key]?.trim()) {
-                                                            handleAdd(cat.key);
-                                                        }
-                                                    }}
-                                                    placeholder={`Add new ${cat.label.toLowerCase()}...`}
-                                                    className="ealm-dropdown-input"
-                                                    disabled={savingKey === cat.key}
-                                                />
-                                                <button
-                                                    onClick={() => handleAdd(cat.key)}
-                                                    disabled={savingKey === cat.key || !newValue[cat.key]?.trim()}
-                                                    className="ealm-dropdown-add-btn"
-                                                    style={{ background: savingKey === cat.key ? '#e2e8f0' : cat.color, color: savingKey === cat.key ? '#94a3b8' : 'white' }}
-                                                >
-                                                    {savingKey === cat.key ? 'Adding...' : <><FiPlus /> Add</>}
-                                                </button>
+                        </div>
+                        );
+                    })() : (
+                        <div style={{
+                            display: 'grid',
+                            gridTemplateColumns: 'repeat(3, minmax(0, 1fr))',
+                            gap: '16px',
+                            flex: 1,
+                            minHeight: 0,
+                            width: '100%',
+                            alignItems: 'stretch',
+                            overflow: 'hidden'
+                        }}>
+                            {CATEGORIES.filter(c => c.key !== 'TEMPLATE_COLUMN').map(cat => {
+                                const CORE_STATUSES = new Set(['IN_STOCK', 'AVAILABLE', 'ALLOCATED', 'IN_USE', 'MAINTENANCE', 'UNDER_REPAIR', 'DISPOSED']);
+                                const items = options[cat.key] || [];
+                                const placeholderText = cat.key === 'STATUS'
+                                    ? 'Add status (e.g. Retired)...'
+                                    : cat.key === 'CONDITION'
+                                        ? 'Add condition (e.g. Refurbished)...'
+                                        : 'Add location (e.g. Pune Hub)...';
+
+                                return (
+                                    <div
+                                        key={cat.key}
+                                        style={{
+                                            background: '#ffffff',
+                                            border: '1px solid #e2e8f0',
+                                            borderRadius: '8px',
+                                            boxShadow: '0 1px 3px rgba(0,0,0,0.02)',
+                                            display: 'flex',
+                                            flexDirection: 'column',
+                                            minHeight: 0,
+                                            overflow: 'hidden'
+                                        }}
+                                    >
+                                        {/* Card Header */}
+                                        <div style={{
+                                            padding: '14px 16px',
+                                            borderBottom: '1px solid #e2e8f0',
+                                            background: '#f8fafc',
+                                            display: 'flex',
+                                            justifyContent: 'space-between',
+                                            alignItems: 'flex-start',
+                                            gap: '10px',
+                                            flexShrink: 0
+                                        }}>
+                                            <div style={{ minWidth: 0 }}>
+                                                <div style={{ fontSize: '0.92rem', fontWeight: 700, color: '#0f172a', lineHeight: 1.25 }}>
+                                                    {cat.label}
+                                                </div>
+                                                <div style={{ fontSize: '0.76rem', color: '#64748b', marginTop: '3px', lineHeight: 1.35 }}>
+                                                    {cat.description}
+                                                </div>
                                             </div>
+                                            <span style={{
+                                                background: '#E8F5F2',
+                                                color: '#0B7F72',
+                                                padding: '2px 8px',
+                                                borderRadius: '10px',
+                                                fontSize: '0.74rem',
+                                                fontWeight: 700,
+                                                flexShrink: 0
+                                            }}>
+                                                {items.length}
+                                            </span>
+                                        </div>
+
+                                        {/* Compact Add Input */}
+                                        <div style={{
+                                            padding: '12px 16px',
+                                            borderBottom: '1px solid #f1f5f9',
+                                            display: 'flex',
+                                            gap: '8px',
+                                            alignItems: 'center',
+                                            flexShrink: 0
+                                        }}>
+                                            <input
+                                                type="text"
+                                                value={newValue[cat.key]}
+                                                onChange={(e) => setNewValue({ ...newValue, [cat.key]: e.target.value })}
+                                                onKeyDown={(e) => {
+                                                    if (e.key === 'Enter' && !savingKey && newValue[cat.key]?.trim()) {
+                                                        handleAdd(cat.key);
+                                                    }
+                                                }}
+                                                placeholder={placeholderText}
+                                                disabled={savingKey === cat.key}
+                                                style={{
+                                                    flex: 1,
+                                                    minWidth: 0,
+                                                    height: '34px',
+                                                    padding: '0 10px',
+                                                    borderRadius: '6px',
+                                                    border: '1px solid #cbd5e1',
+                                                    fontSize: '0.82rem',
+                                                    color: '#0f172a',
+                                                    background: '#ffffff',
+                                                    boxSizing: 'border-box',
+                                                    outline: 'none'
+                                                }}
+                                            />
+                                            <button
+                                                type="button"
+                                                onClick={() => handleAdd(cat.key)}
+                                                disabled={savingKey === cat.key || !newValue[cat.key]?.trim()}
+                                                style={{
+                                                    height: '34px',
+                                                    padding: '0 12px',
+                                                    borderRadius: '6px',
+                                                    border: 'none',
+                                                    background: savingKey === cat.key || !newValue[cat.key]?.trim() ? '#e2e8f0' : '#1d6774',
+                                                    color: savingKey === cat.key || !newValue[cat.key]?.trim() ? '#94a3b8' : '#ffffff',
+                                                    fontSize: '0.8rem',
+                                                    fontWeight: 600,
+                                                    cursor: savingKey === cat.key || !newValue[cat.key]?.trim() ? 'not-allowed' : 'pointer',
+                                                    display: 'inline-flex',
+                                                    alignItems: 'center',
+                                                    gap: '4px',
+                                                    flexShrink: 0,
+                                                    whiteSpace: 'nowrap',
+                                                    transition: 'all 0.15s ease'
+                                                }}
+                                            >
+                                                {savingKey === cat.key ? '...' : 'Add'}
+                                            </button>
+                                        </div>
+
+                                        {/* Soft-Tinted Chips Container */}
+                                        <div style={{
+                                            padding: '14px 16px',
+                                            flex: 1,
+                                            minHeight: 0,
+                                            overflowY: 'auto',
+                                            display: 'flex',
+                                            flexWrap: 'wrap',
+                                            alignContent: 'flex-start',
+                                            gap: '8px'
+                                        }}>
+                                            {items.length === 0 ? (
+                                                <div style={{ width: '100%', textAlign: 'center', padding: '24px 0', color: '#94a3b8', fontSize: '0.82rem' }}>
+                                                    No options added yet.
+                                                </div>
+                                            ) : (
+                                                items.map((opt) => {
+                                                    const isCoreStatus = cat.key === 'STATUS' && CORE_STATUSES.has(String(opt.value || '').toUpperCase().replace(/\s+/g, '_'));
+                                                    return (
+                                                        <div
+                                                            key={opt.id}
+                                                            style={{
+                                                                display: 'inline-flex',
+                                                                alignItems: 'center',
+                                                                gap: '6px',
+                                                                background: isCoreStatus ? '#f0fdfa' : '#f8fafc',
+                                                                color: isCoreStatus ? '#115e59' : '#1e293b',
+                                                                border: isCoreStatus ? '1px solid #99f6e4' : '1px solid #e2e8f0',
+                                                                borderRadius: '6px',
+                                                                padding: '5px 10px',
+                                                                fontSize: '0.8rem',
+                                                                fontWeight: 500,
+                                                                lineHeight: 1.2
+                                                            }}
+                                                        >
+                                                            <span>{opt.value}</span>
+                                                            {!isCoreStatus && (
+                                                                <button
+                                                                    type="button"
+                                                                    onClick={() => handleDelete(cat.key, opt.id)}
+                                                                    disabled={deletingId === opt.id}
+                                                                    style={{
+                                                                        background: 'transparent',
+                                                                        border: 'none',
+                                                                        padding: 0,
+                                                                        marginLeft: '2px',
+                                                                        color: '#94a3b8',
+                                                                        cursor: deletingId === opt.id ? 'not-allowed' : 'pointer',
+                                                                        display: 'inline-flex',
+                                                                        alignItems: 'center'
+                                                                    }}
+                                                                    title="Delete option"
+                                                                >
+                                                                    <FiX style={{ fontSize: '0.9rem' }} />
+                                                                </button>
+                                                            )}
+                                                        </div>
+                                                    );
+                                                })
+                                            )}
                                         </div>
                                     </div>
-
-                                    {/* Options List for STATUS, CONDITION, LOCATION */}
-                                    <div style={{ padding: '20px', flex: 1, minHeight: 0, overflowY: 'auto' }}>
-                                        {options[cat.key].length === 0 ? (
-                                            <div style={{
-                                                textAlign: 'center',
-                                                padding: '28px 0',
-                                                color: '#cbd5e1',
-                                                fontSize: '0.85rem'
-                                            }}>
-                                                No options added yet.<br />
-                                                <span style={{ fontSize: '0.78rem' }}>Use the input above to add your first one.</span>
-                                            </div>
-                                        ) : (
-                                            <div className="ealm-dropdown-values-container" style={{ gap: '12px' }}>
-                                                {options[cat.key].map((opt) => (
-                                                    <div key={opt.id} className="ealm-dropdown-pill" style={{
-                                                        background: cat.key === 'STATUS' ? cat.color : '#f8fafc',
-                                                        color: cat.key === 'STATUS' ? '#ffffff' : '#334155',
-                                                        border: cat.key === 'STATUS' ? 'none' : '1px solid #e2e8f0',
-                                                        padding: '8px 16px',
-                                                        fontSize: '0.9rem'
-                                                    }}>
-                                                        <span>{opt.value}</span>
-                                                        <button
-                                                            onClick={() => handleDelete(cat.key, opt.id)}
-                                                            disabled={deletingId === opt.id}
-                                                            className="ealm-dropdown-pill-delete"
-                                                            style={{ color: cat.key === 'STATUS' ? '#ffffff' : '#94a3b8' }}
-                                                            title="Delete option"
-                                                        >
-                                                            <FiX style={{ fontSize: '1.1rem' }} />
-                                                        </button>
-                                                    </div>
-                                                ))}
-                                            </div>
-                                        )}
-                                    </div>
-                                </>
-                            )}
+                                );
+                            })}
                         </div>
-                    ))}
+                    )}
                 </div>
             )}
 

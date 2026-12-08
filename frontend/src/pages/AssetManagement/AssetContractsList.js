@@ -1,6 +1,7 @@
 import { showToast } from '../../utils/toastHelper';
 import React, { useState, useEffect } from 'react';
 import api from '../../api';
+import { formatDisplayDate, formatDateOnly } from '../../utils/DateUtils';
 
 const AssetContractsList = () => {
     const [contracts, setContracts] = useState([]);
@@ -109,8 +110,14 @@ const AssetContractsList = () => {
     };
 
     const handleRenew = async (contract) => {
-        const renewalDate = window.prompt("Enter the new End Date for the renewed contract (YYYY-MM-DD):", contract.endDate);
-        if (!renewalDate) return;
+        const currentEndDisplay = formatDisplayDate(contract.endDate) || contract.endDate || '';
+        const renewalInput = window.prompt("Enter the new End Date for the renewed contract (DD-MM-YYYY):", currentEndDisplay);
+        if (!renewalInput) return;
+        const renewalDate = formatDateOnly(renewalInput.trim());
+        if (!renewalDate) {
+            showToast("Please enter a valid date in DD-MM-YYYY format.", "error");
+            return;
+        }
         
         const newCostStr = window.prompt("Enter the renewal cost:", contract.cost);
         if (newCostStr === null) return;
@@ -195,16 +202,9 @@ const AssetContractsList = () => {
                                 </td>
                                 <td>{getVendorName(contract.vendor)}</td>
                                 <td>{getPONumber(contract.purchaseOrder)}</td>
-                                <td>{contract.startDate}</td>
-                                <td>{contract.endDate}</td>
-                                <td>
-                                    <span style={{ 
-                                        color: getStatusColor(contract.status), fontWeight: 'bold', fontSize: '0.85rem' 
-                                    }}>
-                                        <i className="bi bi-circle-fill me-1" style={{ fontSize: '0.5rem', verticalAlign: 'middle' }}></i>
-                                        {contract.status}
-                                    </span>
-                                </td>
+                                <td>{formatDisplayDate(contract.startDate) || '-'}</td>
+                                <td>{formatDisplayDate(contract.endDate) || '-'}</td>
+                                <td>{contract.status}</td>
                                 <td>
                                     <button className="btn btn-sm btn-light text-primary me-2" onClick={() => handleRenew(contract)} title="Renew Contract">
                                         <i className="bi bi-arrow-repeat"></i>
@@ -273,7 +273,7 @@ const AssetContractsList = () => {
                                             {purchaseOrders.map(po => {
                                                 const vendor = vendors.find(v => v.id === po.vendorId);
                                                 const vendorName = vendor ? vendor.vendorName : 'Unknown Vendor';
-                                                const date = po.orderDate || po.createdAt || 'N/A';
+                                                const date = formatDisplayDate(po.orderDate || po.createdAt) || 'N/A';
                                                 const firstItemName = po.primaryItemName;
                                                 
                                                 return (

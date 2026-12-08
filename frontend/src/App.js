@@ -5,13 +5,25 @@ import AssetDashboardNew from './pages/AssetManagement/AssetDashboardNew';
 import AssetMaster from './pages/AssetManagement/AssetMaster';
 import AssetAllocation from './pages/AssetManagement/AssetAllocation';
 import AssetMaintenanceTab from './pages/AssetManagement/AssetMaintenanceTab';
-import AssetProcurementTab from './pages/AssetManagement/AssetProcurementTab';
 import AssetReportsTab from './pages/AssetManagement/AssetReportsTab';
 import AssetSettingsTab from './pages/AssetManagement/AssetSettingsTab';
+import AssetImportModule from './pages/AssetManagement/AssetImport/AssetImportModule';
+import AssetImportHistory from './pages/AssetManagement/AssetImport/AssetImportHistory';
+import AssetCategoryManagement from './pages/AssetManagement/AssetCategoryManagement';
+import CategoriesV2Page from './pages/AssetManagement/CategoriesV2/CategoriesV2Page';
 import MyAssetRequests from './pages/AssetManagement/MyAssetRequests';
 import TeamAssetRequests from './pages/AssetManagement/TeamAssetRequests';
 import AssetRequestsHub from './pages/AssetManagement/AssetRequestsHub';
-import { handleSSOCallback, getSSOToken, redirectToLogin } from './auth/SSOHandler';
+import AssetContractsList from './pages/AssetManagement/AssetContractsList';
+import ProcurementStage1Placeholder from './pages/AssetManagement/ProcurementV2/ProcurementStage1Placeholder';
+import PurchasesPage from './pages/AssetManagement/ProcurementV2/PurchasesPage';
+import SuppliersPage from './pages/AssetManagement/ProcurementV2/SuppliersPage';
+import DepreciationPage from './pages/AssetManagement/ProcurementV2/DepreciationPage';
+import LeasesPage from './pages/AssetManagement/ProcurementV2/LeasesPage';
+import DisposalDetailPage from './pages/AssetManagement/ProcurementV2/DisposalDetailPage';
+import { ProcurementPermissionsProvider } from './utils/procurementV2';
+import { handleSSOCallback, getSSOToken, redirectToLogin, decodeToken } from './auth/SSOHandler';
+import assetLogo from './assets/asset_logo.svg';
 import './App.css';
 import './pages/AssetManagement/AssetManagement.css';
 
@@ -21,11 +33,11 @@ function App() {
 
   useEffect(() => {
     // 1. Check for token in URL or session/local storage
-    const token = handleSSOCallback() || 
-                  sessionStorage.getItem('scaloz_token') || 
-                  sessionStorage.getItem('token') || 
-                  localStorage.getItem('scaloz_token') || 
-                  localStorage.getItem('token');
+    const token = handleSSOCallback() ||
+      sessionStorage.getItem('scaloz_token') ||
+      sessionStorage.getItem('token') ||
+      localStorage.getItem('scaloz_token') ||
+      localStorage.getItem('token');
 
     if (token) {
       if (!sessionStorage.getItem('token')) {
@@ -34,28 +46,23 @@ function App() {
       if (!sessionStorage.getItem('scaloz_token')) {
         sessionStorage.setItem('scaloz_token', token);
       }
+      const claims = decodeToken(token);
+      if (claims) {
+        const empId = claims.employeeId || claims.sub || claims.email;
+        if (empId && !sessionStorage.getItem('employeeId')) {
+          sessionStorage.setItem('employeeId', empId);
+          sessionStorage.setItem('userId', empId);
+        }
+        if (claims.name && !sessionStorage.getItem('employeeName')) {
+          sessionStorage.setItem('employeeName', claims.name);
+        }
+        if (claims.role && !sessionStorage.getItem('role')) {
+          sessionStorage.setItem('role', claims.role);
+        }
+      }
       setIsAuthenticated(true);
     } else {
-      // Allow fallback session in development mode or localhost
-      const isDev = window.location.hostname === 'localhost' || 
-                    window.location.hostname === '127.0.0.1' || 
-                    window.location.hostname.endsWith('.localhost');
-      if (isDev) {
-        // Set mock or admin session for smooth standalone execution
-        if (!sessionStorage.getItem('employeeId') || sessionStorage.getItem('tenantId') === 'scaloz-internal' || sessionStorage.getItem('employeeId') === 'EMP001') {
-          sessionStorage.setItem('employeeId', 'rohan_EMP001');
-          sessionStorage.setItem('employeeName', 'Rohan Admin');
-          sessionStorage.setItem('role', 'ADMIN');
-          sessionStorage.setItem('tenantId', 'rohan-local-dev');
-        }
-        if (!sessionStorage.getItem('token')) {
-          sessionStorage.setItem('token', 'standalone-dev-token');
-          sessionStorage.setItem('scaloz_token', 'standalone-dev-token');
-        }
-        setIsAuthenticated(true);
-      } else {
-        setIsAuthenticated(false);
-      }
+      setIsAuthenticated(false);
     }
     setAuthChecking(false);
   }, []);
@@ -67,18 +74,21 @@ function App() {
   if (authChecking) {
     return (
       <div style={{
-        display: 'flex', 
-        alignItems: 'center', 
-        justifyContent: 'center', 
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
         height: '100vh',
         background: '#F8FAFC',
         fontFamily: 'Inter, sans-serif'
       }}>
         <div style={{ textAlign: 'center' }}>
-          <div className="spinner-border text-primary" role="status" style={{ width: '3rem', height: '3rem' }}>
-            <span className="visually-hidden">Loading...</span>
+          <img src={assetLogo} alt="Assets" style={{ height: '48px', marginBottom: '24px', objectFit: 'contain', borderRadius: '8px' }} />
+          <div>
+            <div className="spinner-border text-primary" role="status" style={{ width: '2.5rem', height: '2.5rem', borderWidth: '0.2em' }}>
+              <span className="visually-hidden">Loading...</span>
+            </div>
           </div>
-          <p style={{ marginTop: '16px', color: '#64748B', fontWeight: 500 }}>Connecting to Scaloz Workspace...</p>
+          <p style={{ marginTop: '16px', color: '#64748B', fontWeight: 500, fontSize: '14px' }}>Loading Asset Portal...</p>
         </div>
       </div>
     );
@@ -86,25 +96,51 @@ function App() {
 
   return (
     <Router>
-      <AssetLayout>
-        <Routes>
-          <Route path="/" element={<Navigate to="/dashboard" replace />} />
-          <Route path="/dashboard" element={<AssetDashboardNew />} />
-          <Route path="/my-assets" element={<MyAssetRequests />} />
-          <Route path="/team-assets" element={<TeamAssetRequests />} />
+      <ProcurementPermissionsProvider>
+        <AssetLayout>
+          <Routes>
+            <Route path="/" element={<Navigate to="/dashboard" replace />} />
+            <Route path="/overview" element={<Navigate to="/dashboard" replace />} />
+            <Route path="/dashboard" element={<AssetDashboardNew />} />
+            <Route path="/my-assets" element={<Navigate to="/dashboard" replace />} />
+            <Route path="/team-assets" element={<Navigate to="/dashboard" replace />} />
+
+            {/* Requests Module - Commented out per user request */}
+            {/*
           <Route path="/requests" element={<AssetRequestsHub />} />
           <Route path="/requests/my" element={<AssetRequestsHub initialTab="my" />} />
           <Route path="/requests/team" element={<AssetRequestsHub initialTab="team" />} />
           <Route path="/requests/all" element={<AssetRequestsHub initialTab="all" />} />
+          */}
+            <Route path="/requests/*" element={<Navigate to="/dashboard" replace />} />
+            <Route path="/requests" element={<Navigate to="/dashboard" replace />} />
+
           <Route path="/assets" element={<AssetMaster onAssetChange={handleAssetChange} />} />
+          <Route
+            path="/assets/categories"
+            element={process.env.REACT_APP_CATEGORIES_V2 !== 'false' ? <CategoriesV2Page /> : <AssetCategoryManagement />}
+          />
+          <Route path="/assets/import" element={<AssetImportModule />} />
+          <Route path="/assets/import-history" element={<AssetImportHistory />} />
           <Route path="/allocations" element={<AssetAllocation onAssetChange={handleAssetChange} />} />
           <Route path="/maintenance" element={<AssetMaintenanceTab onAssetChange={handleAssetChange} />} />
-          <Route path="/procurement" element={<AssetProcurementTab />} />
+          <Route path="/procurement" element={<Navigate to="/procurement/purchases" replace />} />
+          <Route path="/procurement/purchases" element={<PurchasesPage />} />
+          <Route path="/procurement/suppliers" element={<SuppliersPage />} />
+          <Route path="/procurement/depreciation" element={<DepreciationPage />} />
+          <Route path="/procurement/leases" element={<LeasesPage />} />
+          <Route path="/procurement/disposal" element={<DisposalDetailPage />} />
+          <Route path="/procurement/disposal/:disposalNumber" element={<DisposalDetailPage />} />
+          <Route path="/contracts" element={<AssetContractsList />} />
+          <Route path="/settings/procurement-finance" element={<AssetSettingsTab activeSubTab="procurement-finance" />} />
           <Route path="/reports" element={<AssetReportsTab />} />
-          <Route path="/settings" element={<AssetSettingsTab />} />
+          <Route path="/settings" element={<Navigate to="/settings/dropdowns" replace />} />
+          <Route path="/settings/categories" element={<Navigate to="/assets/categories" replace />} />
+          <Route path="/settings/dropdowns" element={<AssetSettingsTab activeSubTab="dropdowns" />} />
           <Route path="*" element={<Navigate to="/dashboard" replace />} />
         </Routes>
       </AssetLayout>
+      </ProcurementPermissionsProvider>
     </Router>
   );
 }

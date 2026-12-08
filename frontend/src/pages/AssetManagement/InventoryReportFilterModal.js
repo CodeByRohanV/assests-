@@ -30,7 +30,7 @@ const InventoryReportFilterModal = ({ isOpen, onClose, onGenerate, uniqueCategor
         }}>
             <div style={{
                 background: '#ffffff', 
-                borderRadius: '12px', 
+                borderRadius: '8px', 
                 width: '480px', 
                 maxWidth: '100%', 
                 maxHeight: '90vh',

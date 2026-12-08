@@ -1,9 +1,8 @@
-import { showToast } from '../../utils/toastHelper';
 import React, { useState, useEffect } from 'react';
 import api from "../../api";
 import ToastNotification from "../../components/ToastNotification";
 
-const AssetCategoryManagement = () => {
+const AssetCategoryManagement = ({ onCategoryUpdated, isModalView, onClose }) => {
     const [categories, setCategories] = useState([]);
     const [showModal, setShowModal] = useState(false);
     const [isEditMode, setIsEditMode] = useState(false);
@@ -16,13 +15,48 @@ const AssetCategoryManagement = () => {
 
     const [toast, setToast] = useState({ isOpen: false, message: '', type: 'success' });
 
+    // Sub-categories inline expandable rows state
+    const [expandedCatIds, setExpandedCatIds] = useState(new Set());
+    const [newSubNames, setNewSubNames] = useState({});
+    const [submittingSubId, setSubmittingSubId] = useState(null);
+    const [editingSubId, setEditingSubId] = useState(null);
+    const [editingSubName, setEditingSubName] = useState('');
+    const [savingEditSubId, setSavingEditSubId] = useState(null);
+
+    // Modal sub-category tag input state
+    const [modalSubInput, setModalSubInput] = useState('');
+
+    const toggleExpand = (catId) => {
+        setExpandedCatIds(prev => {
+            const next = new Set(prev);
+            if (next.has(catId)) {
+                next.delete(catId);
+            } else {
+                next.add(catId);
+            }
+            return next;
+        });
+        setEditingSubId(null);
+    };
+
+    const handleModalAddSub = () => {
+        const val = modalSubInput.trim();
+        if (!val) return;
+        const currentSubs = categoriesToCreate[0]?.subCategories || [];
+        if (currentSubs.some(s => s.toLowerCase() === val.toLowerCase())) {
+            showToast(`Subcategory "${val}" already added.`, "error");
+            return;
+        }
+        const updated = [...categoriesToCreate];
+        if (!updated[0].subCategories) updated[0].subCategories = [];
+        updated[0].subCategories.push(val);
+        setCategoriesToCreate(updated);
+        setModalSubInput('');
+    };
+
     const showToast = (message, type = 'success') => {
         const msgStr = message?.message || (typeof message === 'object' ? JSON.stringify(message) : String(message));
-        if (type === 'error') {
-            showToast(msgStr);
-        } else {
-            setToast({ isOpen: true, message: msgStr, type });
-        }
+        setToast({ isOpen: true, message: msgStr, type });
     };
 
     const closeToast = () => {
@@ -71,10 +105,8 @@ const AssetCategoryManagement = () => {
             console.log('Categories fetched (raw):', response.data);
             let data = Array.isArray(response.data) ? response.data : (response.data?.content || []);
             console.log('Categories prepared for state:', data);
-            
-            // Retain all active categories from database
-            data = data.filter(c => c.active !== false);
-            
+
+            // Retain all categories from database (both active and inactive) so admins can toggle status
             setCategories(data);
         } catch (error) {
             console.error("Error fetching categories", error);
@@ -143,6 +175,7 @@ const AssetCategoryManagement = () => {
     const handleAddClick = () => {
         setIsEditMode(false);
         setIsViewMode(false);
+        setModalSubInput('');
         setCategoriesToCreate([{
             name: '',
             active: true,
@@ -230,7 +263,7 @@ const AssetCategoryManagement = () => {
                 // Global existence check for subcategories
                 const existsGlobally = categories.find(c => c.name.toLowerCase() === subName.toLowerCase());
                 const isExistingChild = existsGlobally && existsGlobally.parentCategory && mainCategory.id && existsGlobally.parentCategory.id === mainCategory.id;
-                
+
                 if (existsGlobally && !isExistingChild) {
                     showToast(`Category "${subName}" already exists.`);
                     return;
@@ -240,8 +273,8 @@ const AssetCategoryManagement = () => {
         }
 
         // Check for duplicate root category name
-        const isDuplicateRoot = categories.some(c => 
-            c.id !== mainCategory.id && 
+        const isDuplicateRoot = categories.some(c =>
+            c.id !== mainCategory.id &&
             c.name.toLowerCase() === mainCategory.name.trim().toLowerCase()
         );
 
@@ -336,7 +369,8 @@ const AssetCategoryManagement = () => {
 
             setShowModal(false);
             showToast("Category saved successfully!");
-            fetchCategories();
+            await fetchCategories();
+            if (onCategoryUpdated) onCategoryUpdated();
         } catch (error) {
             console.error('Error saving category:', error);
             showToast(error.response?.data?.message || "Error saving category");
@@ -347,12 +381,15 @@ const AssetCategoryManagement = () => {
 
     const toggleStatus = async (cat) => {
         try {
-            await api.put(`/assets/categories/${cat.id}`, { ...cat, active: !cat.active }, {
+            const newStatus = !cat.active;
+            await api.put(`/assets/categories/${cat.id}`, { ...cat, active: newStatus }, {
                 headers: { Authorization: `Bearer ${token}` }
             });
-            fetchCategories();
+            showToast(`Category "${cat.name}" marked as ${newStatus ? 'Active' : 'Inactive'}.`, "success");
+            await fetchCategories();
+            if (onCategoryUpdated) onCategoryUpdated();
         } catch (error) {
-            showToast("Error updating status");
+            showToast("Error updating status", "error");
         }
     };
 
@@ -362,10 +399,125 @@ const AssetCategoryManagement = () => {
             await api.delete(`/assets/categories/${id}?userId=ADMIN`, {
                 headers: { Authorization: `Bearer ${token}` }
             });
-            fetchCategories();
+            await fetchCategories();
+            if (onCategoryUpdated) onCategoryUpdated();
         } catch (error) {
             const msg = error.response?.data || "Error deleting category";
             showToast(msg);
+        }
+    };
+
+    const handleNewSubNameChange = (catId, value) => {
+        setNewSubNames(prev => ({ ...prev, [catId]: value }));
+    };
+
+    const handleCreateSubCategory = async (parentCat) => {
+        const subName = (newSubNames[parentCat.id] || '').trim();
+        if (!subName) {
+            showToast("Please enter a subcategory name.", "error");
+            return;
+        }
+
+        // Check if subcategory already exists under this parent
+        const existingChild = categories.find(c =>
+            c.parentCategory &&
+            c.parentCategory.id === parentCat.id &&
+            c.name.toLowerCase() === subName.toLowerCase()
+        );
+        if (existingChild) {
+            showToast(`Subcategory "${subName}" already exists in ${parentCat.name}.`, "error");
+            return;
+        }
+
+        // Check if subcategory name already exists globally
+        const existingGlobal = categories.find(c => c.name.toLowerCase() === subName.toLowerCase());
+        if (existingGlobal) {
+            showToast(`Category/Subcategory "${subName}" already exists in the system.`, "error");
+            return;
+        }
+
+        setSubmittingSubId(parentCat.id);
+        try {
+            const payload = {
+                name: subName,
+                active: true,
+                fieldConfigs: [],
+                parentCategory: { id: parentCat.id }
+            };
+            await api.post('/assets/categories', payload, {
+                headers: { Authorization: `Bearer ${token}` }
+            });
+            showToast(`Subcategory "${subName}" added to ${parentCat.name} successfully!`, "success");
+            setNewSubNames(prev => ({ ...prev, [parentCat.id]: '' }));
+            await fetchCategories();
+            if (onCategoryUpdated) onCategoryUpdated();
+        } catch (error) {
+            console.error("Error creating subcategory:", error);
+            showToast(error.response?.data?.message || error.response?.data || "Error adding subcategory", "error");
+        } finally {
+            setSubmittingSubId(null);
+        }
+    };
+
+    const handleDeleteSubCategory = async (subCatId, subCatName, parentCatName) => {
+        if (!window.confirm(`Are you sure you want to delete subcategory "${subCatName}" from ${parentCatName}?`)) {
+            return;
+        }
+        try {
+            await api.delete(`/assets/categories/${subCatId}?userId=ADMIN`, {
+                headers: { Authorization: `Bearer ${token}` }
+            });
+            showToast(`Subcategory "${subCatName}" deleted successfully.`, "success");
+            await fetchCategories();
+            if (onCategoryUpdated) onCategoryUpdated();
+        } catch (error) {
+            console.error("Error deleting subcategory:", error);
+            showToast(error.response?.data?.message || error.response?.data || "Error deleting subcategory", "error");
+        }
+    };
+
+    const handleSaveEditedSubCategory = async (subCat, parentCat) => {
+        const cleanName = (editingSubName || '').trim();
+        if (!cleanName) {
+            showToast("Subcategory name cannot be empty.", "error");
+            return;
+        }
+        if (cleanName.toLowerCase() === subCat.name.toLowerCase()) {
+            setEditingSubId(null);
+            return;
+        }
+
+        // Check if duplicate globally or under parent
+        const duplicate = categories.find(c =>
+            c.id !== subCat.id &&
+            c.name.toLowerCase() === cleanName.toLowerCase()
+        );
+        if (duplicate) {
+            showToast(`Category or subcategory "${cleanName}" already exists.`, "error");
+            return;
+        }
+
+        setSavingEditSubId(subCat.id);
+        try {
+            const payload = {
+                id: subCat.id,
+                name: cleanName,
+                active: subCat.active !== false,
+                fieldConfigs: subCat.fieldConfigs || [],
+                parentCategory: { id: parentCat.id }
+            };
+            await api.put(`/assets/categories/${subCat.id}`, payload, {
+                headers: { Authorization: `Bearer ${token}` }
+            });
+            showToast(`Subcategory updated to "${cleanName}" successfully!`, "success");
+            setEditingSubId(null);
+            await fetchCategories();
+            if (onCategoryUpdated) onCategoryUpdated();
+        } catch (error) {
+            console.error("Error updating subcategory:", error);
+            showToast(error.response?.data?.message || error.response?.data || "Error updating subcategory", "error");
+        } finally {
+            setSavingEditSubId(null);
         }
     };
 
@@ -388,64 +540,318 @@ const AssetCategoryManagement = () => {
             console.warn('All categories were filtered out. Check parentCategory values:', categories.map(c => ({ id: c.id, name: c.name, parent: c.parentCategory })));
         }
 
-        return rootCategories.map(cat => (
-            <tr key={cat.id} className="root-category-row">
-                <td>
-                    <div style={{ display: 'flex', alignItems: 'center' }}>
-                        <div>
-                            <div style={{ fontWeight: '600', color: '#1e293b' }}>{cat.name}</div>
-                            <div style={{ fontSize: '0.75rem', color: '#64748b' }}>
-                                ID: #{cat.id}
+        return rootCategories.map((cat) => {
+            const subCats = categories.filter(c => c.parentCategory && c.parentCategory.id === cat.id);
+            const isExpanded = expandedCatIds.has(cat.id);
+
+            return (
+                <React.Fragment key={cat.id}>
+                    <tr className={`root-category-row ${isExpanded ? 'row-expanded' : ''}`} style={{ background: isExpanded ? '#f8fafc' : 'white', transition: 'background 0.15s' }}>
+                        <td>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                                <button
+                                    type="button"
+                                    onClick={() => toggleExpand(cat.id)}
+                                    title={isExpanded ? `Collapse sub-categories` : `Expand sub-categories for ${cat.name}`}
+                                    style={{
+                                        width: '24px',
+                                        height: '24px',
+                                        padding: 0,
+                                        borderRadius: '8px',
+                                        border: isExpanded ? '1px solid #00B3A4' : '1px solid #e2e8f0',
+                                        background: isExpanded ? '#f0fdfa' : '#f8fafc',
+                                        color: isExpanded ? '#00B3A4' : '#64748b',
+                                        cursor: 'pointer',
+                                        display: 'inline-flex',
+                                        alignItems: 'center',
+                                        justifyContent: 'center',
+                                        transition: 'all 0.15s ease'
+                                    }}
+                                >
+                                    {isExpanded ? (
+                                        <svg width="12" height="12" viewBox="0 0 16 16" fill="currentColor">
+                                            <path fillRule="evenodd" d="M1.646 4.646a.5.5 0 0 1 .708 0L8 10.293l5.646-5.647a.5.5 0 0 1 .708.708l-6 6a.5.5 0 0 1-.708 0l-6-6a.5.5 0 0 1 0-.708"/>
+                                        </svg>
+                                    ) : (
+                                        <svg width="12" height="12" viewBox="0 0 16 16" fill="currentColor">
+                                            <path fillRule="evenodd" d="M4.646 1.646a.5.5 0 0 1 .708 0l6 6a.5.5 0 0 1 0 .708l-6 6a.5.5 0 0 1-.708-.708L10.293 8 4.646 2.354a.5.5 0 0 1 0-.708"/>
+                                        </svg>
+                                    )}
+                                </button>
+
+                                <div>
+                                    <span
+                                        onClick={() => toggleExpand(cat.id)}
+                                        style={{ fontWeight: '600', color: '#1e293b', fontSize: '0.88rem', cursor: 'pointer' }}
+                                        title={`Click to ${isExpanded ? 'collapse' : 'expand'} sub-categories`}
+                                    >
+                                        {cat.name}
+                                    </span>
+                                    <div style={{ fontSize: '0.74rem', color: '#64748b', marginTop: '1px' }}>
+                                        ID: #{cat.id} • {subCats.length} sub-categor{subCats.length === 1 ? 'y' : 'ies'}
+                                    </div>
+                                </div>
                             </div>
-                        </div>
-                    </div>
-                </td>
-                <td>
-                    <button
-                        onClick={() => !isViewMode && toggleStatus(cat)}
-                        className={`status-pill ${cat.active ? 'active' : 'inactive'}`}
-                        disabled={isViewMode}
-                        style={{ cursor: isViewMode ? 'default' : 'pointer' }}
-                    >
-                        {cat.active ? 'Active' : 'Inactive'}
-                    </button>
-                </td>
-                <td>
-                    <div style={{ display: 'flex', gap: '8px' }}>
-                        <button className="icon-btn-view" title="View Details" onClick={() => handleViewClick(cat)}>
-                            <i className="bi bi-eye"></i>
-                        </button>
-                        <button className="icon-btn-edit" title="Edit Category" onClick={() => handleEditClick(cat)}>
-                            <i className="bi bi-pencil"></i>
-                        </button>
-                        <button className="icon-btn-delete" title="Delete Category" onClick={() => deleteCategory(cat.id)}>
-                            <i className="bi bi-trash"></i>
-                        </button>
-                    </div>
-                </td>
-            </tr>
-        ));
+                        </td>
+                        <td>
+                            <button
+                                onClick={() => !isViewMode && toggleStatus(cat)}
+                                className={`status-pill ${cat.active ? 'active' : 'inactive'}`}
+                                disabled={isViewMode}
+                                style={{ cursor: isViewMode ? 'default' : 'pointer', borderRadius: '8px' }}
+                                title={`Click to mark as ${cat.active ? 'Inactive' : 'Active'}`}
+                            >
+                                {cat.active ? 'Active' : 'Inactive'}
+                            </button>
+                        </td>
+                        <td>
+                            <div style={{ display: 'flex', gap: '8px' }}>
+                                <button
+                                    className="icon-btn-delete"
+                                    title="Delete Category"
+                                    onClick={() => deleteCategory(cat.id)}
+                                    style={{ borderRadius: '8px', display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}
+                                >
+                                    <svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor">
+                                        <path d="M5.5 5.5A.5.5 0 0 1 6 6v6a.5.5 0 0 1-1 0V6a.5.5 0 0 1 .5-.5m2.5 0a.5.5 0 0 1 .5.5v6a.5.5 0 0 1-1 0V6a.5.5 0 0 1 .5-.5m3 .5a.5.5 0 0 0-1 0v6a.5.5 0 0 0 1 0z"/>
+                                        <path d="M14.5 3a1 1 0 0 1-1 1H13v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V4h-.5a1 1 0 0 1-1-1V2a1 1 0 0 1 1-1H6a1 1 0 0 1 1-1h2a1 1 0 0 1 1 1h3.5a1 1 0 0 1 1 1zM4.118 4 4 4.059V13a1 1 0 0 0 1 1h6a1 1 0 0 0 1-1V4.059L11.882 4zM2.5 3h11V2h-11z"/>
+                                    </svg>
+                                </button>
+                            </div>
+                        </td>
+                    </tr>
+
+                    {/* Inline Expanded Subcategories Row in the Same Page (Compact Size) */}
+                    {isExpanded && (
+                        <tr className="subcategories-expanded-row" style={{ background: '#f8fafc' }}>
+                            <td colSpan="3" style={{ padding: '0 20px 10px 36px', borderBottom: '1px solid #e2e8f0' }}>
+                                <div style={{
+                                    background: '#ffffff',
+                                    border: '1px solid #e2e8f0',
+                                    borderRadius: '8px',
+                                    padding: '10px 14px',
+                                    marginTop: '2px',
+                                    maxWidth: '650px',
+                                    boxShadow: '0 1px 2px 0 rgba(0, 0, 0, 0.04)'
+                                }}>
+                                    {/* Compact Header */}
+                                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px', paddingBottom: '6px', borderBottom: '1px solid #f1f5f9' }}>
+                                        <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                                            <i className="bi bi-diagram-2" style={{ color: '#00B3A4', fontSize: '0.8rem' }}></i>
+                                            <span style={{ fontSize: '0.8rem', fontWeight: 700, color: '#1e293b' }}>
+                                                {cat.name} Sub-categories
+                                            </span>
+                                            <span style={{ fontSize: '0.68rem', background: '#e0f2fe', color: '#0284c7', padding: '1px 6px', borderRadius: '10px', fontWeight: 600 }}>
+                                                {subCats.length} total
+                                            </span>
+                                        </div>
+                                        <span style={{ fontSize: '0.74rem', color: '#94a3b8' }}>
+                                            Manage sub-categories for {cat.name}
+                                        </span>
+                                    </div>
+
+                                    {/* Subcategories Compact Pills */}
+                                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', marginBottom: '8px' }}>
+                                        {subCats.length === 0 ? (
+                                            <div style={{ padding: '4px 8px', color: '#94a3b8', fontSize: '0.76rem', fontStyle: 'italic' }}>
+                                                No sub-categories yet for {cat.name}.
+                                            </div>
+                                        ) : (
+                                            subCats.map(sub => (
+                                                <div
+                                                    key={sub.id}
+                                                    style={{
+                                                        padding: '3px 8px',
+                                                        borderRadius: '8px',
+                                                        background: editingSubId === sub.id ? '#eff6ff' : '#f8fafc',
+                                                        border: editingSubId === sub.id ? '1px solid #93c5fd' : '1px solid #e2e8f0',
+                                                        display: 'inline-flex',
+                                                        alignItems: 'center',
+                                                        gap: '5px',
+                                                        fontSize: '0.78rem'
+                                                    }}
+                                                >
+                                                    {editingSubId === sub.id ? (
+                                                        <div style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+                                                            <input
+                                                                type="text"
+                                                                value={editingSubName}
+                                                                onChange={(e) => setEditingSubName(e.target.value)}
+                                                                onKeyDown={(e) => {
+                                                                    if (e.key === 'Enter') handleSaveEditedSubCategory(sub, cat);
+                                                                    if (e.key === 'Escape') setEditingSubId(null);
+                                                                }}
+                                                                style={{
+                                                                    width: '110px',
+                                                                    height: '24px',
+                                                                    fontSize: '0.74rem',
+                                                                    padding: '2px 6px',
+                                                                    border: '1px solid #3b82f6',
+                                                                    borderRadius: '8px',
+                                                                    outline: 'none'
+                                                                }}
+                                                                autoFocus
+                                                            />
+                                                            <button
+                                                                type="button"
+                                                                onClick={() => handleSaveEditedSubCategory(sub, cat)}
+                                                                disabled={savingEditSubId === sub.id}
+                                                                style={{
+                                                                    height: '24px',
+                                                                    padding: '0 6px',
+                                                                    background: '#3b82f6',
+                                                                    color: '#ffffff',
+                                                                    border: 'none',
+                                                                    borderRadius: '8px',
+                                                                    fontSize: '0.72rem',
+                                                                    fontWeight: 600,
+                                                                    cursor: 'pointer'
+                                                                }}
+                                                            >
+                                                                Save
+                                                            </button>
+                                                            <button
+                                                                type="button"
+                                                                onClick={() => setEditingSubId(null)}
+                                                                style={{
+                                                                    height: '24px',
+                                                                    padding: '0 5px',
+                                                                    background: '#f1f5f9',
+                                                                    color: '#64748b',
+                                                                    border: '1px solid #cbd5e1',
+                                                                    borderRadius: '8px',
+                                                                    fontSize: '0.72rem',
+                                                                    cursor: 'pointer'
+                                                                }}
+                                                            >
+                                                                ✕
+                                                            </button>
+                                                        </div>
+                                                    ) : (
+                                                        <>
+                                                            <span style={{ fontWeight: 500, color: '#334155', display: 'flex', alignItems: 'center', gap: '4px' }}>
+                                                                <i className="bi bi-tag-fill" style={{ color: '#00B3A4', fontSize: '0.62rem' }}></i>
+                                                                {sub.name}
+                                                            </span>
+                                                            <div style={{ display: 'inline-flex', alignItems: 'center', gap: '2px', marginLeft: '2px' }}>
+                                                                <button
+                                                                    type="button"
+                                                                    onClick={() => {
+                                                                        setEditingSubId(sub.id);
+                                                                        setEditingSubName(sub.name);
+                                                                    }}
+                                                                    title={`Edit ${sub.name}`}
+                                                                    style={{
+                                                                        border: 'none',
+                                                                        background: 'transparent',
+                                                                        color: '#64748b',
+                                                                        cursor: 'pointer',
+                                                                        padding: '1px 3px',
+                                                                        borderRadius: '8px',
+                                                                        fontSize: '0.72rem',
+                                                                        lineHeight: 1
+                                                                    }}
+                                                                >
+                                                                    <i className="bi bi-pencil"></i>
+                                                                </button>
+                                                                <button
+                                                                    type="button"
+                                                                    onClick={() => handleDeleteSubCategory(sub.id, sub.name, cat.name)}
+                                                                    title={`Delete ${sub.name}`}
+                                                                    style={{
+                                                                        border: 'none',
+                                                                        background: 'transparent',
+                                                                        color: '#94a3b8',
+                                                                        cursor: 'pointer',
+                                                                        padding: '1px 3px',
+                                                                        borderRadius: '8px',
+                                                                        fontSize: '0.72rem',
+                                                                        lineHeight: 1
+                                                                    }}
+                                                                    onMouseEnter={(e) => { e.currentTarget.style.color = '#ef4444'; }}
+                                                                    onMouseLeave={(e) => { e.currentTarget.style.color = '#94a3b8'; }}
+                                                                >
+                                                                    <i className="bi bi-trash3"></i>
+                                                                </button>
+                                                            </div>
+                                                        </>
+                                                    )}
+                                                </div>
+                                            ))
+                                        )}
+                                    </div>
+
+                                    {/* Compact Inline Add Form */}
+                                    <div style={{ display: 'flex', gap: '6px', maxWidth: '320px' }}>
+                                        <input
+                                            type="text"
+                                            placeholder={`Add sub-category to ${cat.name}...`}
+                                            value={newSubNames[cat.id] || ''}
+                                            onChange={(e) => handleNewSubNameChange(cat.id, e.target.value)}
+                                            onKeyDown={(e) => {
+                                                if (e.key === 'Enter') {
+                                                    e.preventDefault();
+                                                    handleCreateSubCategory(cat);
+                                                }
+                                            }}
+                                            style={{
+                                                flex: 1,
+                                                height: '28px',
+                                                fontSize: '0.76rem',
+                                                padding: '2px 8px',
+                                                border: '1px solid #cbd5e1',
+                                                borderRadius: '8px',
+                                                outline: 'none'
+                                            }}
+                                        />
+                                        <button
+                                            type="button"
+                                            onClick={() => handleCreateSubCategory(cat)}
+                                            disabled={submittingSubId === cat.id}
+                                            style={{
+                                                height: '28px',
+                                                padding: '0 10px',
+                                                background: '#00B3A4',
+                                                color: '#ffffff',
+                                                border: 'none',
+                                                borderRadius: '8px',
+                                                fontSize: '0.75rem',
+                                                fontWeight: 600,
+                                                cursor: 'pointer',
+                                                display: 'inline-flex',
+                                                alignItems: 'center',
+                                                gap: '3px',
+                                                whiteSpace: 'nowrap'
+                                            }}
+                                        >
+                                            <i className="bi bi-plus-lg" style={{ fontSize: '0.7rem' }}></i>
+                                            {submittingSubId === cat.id ? '...' : 'Add'}
+                                        </button>
+                                    </div>
+                                </div>
+                            </td>
+                        </tr>
+                    )}
+                </React.Fragment>
+            );
+        });
     };
 
     return (
-        <div className="category-management">
-            <div className="section-header" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '16px', marginBottom: '20px', flexWrap: 'wrap' }}>
-                <div>
-                    <h3 className="section-title">Asset Categories</h3>
-                    <p className="section-subtitle">Define your asset classification structure and custom dynamic fields.</p>
-                </div>
-                <button className="ealm-btn ealm-btn-primary" onClick={handleAddClick}>
+        <div className="category-management" style={{ padding: '0 0 20px 0' }}>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', marginBottom: '14px' }}>
+                <button className="ealm-btn ealm-btn-primary" onClick={handleAddClick} style={{ borderRadius: '8px' }}>
                     <i className="bi bi-plus-lg"></i> Add New Category
                 </button>
             </div>
 
-            <div className="asset-table-container" style={{ background: 'white', borderRadius: '8px', border: '1px solid #e2e8f0' }}>
+            <div className="asset-table-container" style={{ background: 'white', borderRadius: '8px', border: '1px solid #e2e8f0', overflow: 'visible' }}>
                 <table className="enterprise-table" style={{ width: '100%' }}>
                     <thead>
                         <tr>
-                            <th>Category</th>
-                            <th>Status</th>
-                            <th>Action</th>
+                            <th style={{ width: '50%' }}>Category</th>
+                            <th style={{ width: '25%' }}>Status</th>
+                            <th style={{ width: '25%' }}>Action</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -463,267 +869,221 @@ const AssetCategoryManagement = () => {
             </div>
 
             {showModal && (
-                <div className="modal-overlay">
-                    <div className="modal-content premium-form">
-                        <div className="modal-header">
-                            <h2 style={{ fontSize: '1.25rem', margin: 0, fontWeight: '700', color: '#1e293b' }}>
-                                {isViewMode ? `View Category: ${categoriesToCreate[0].name}` : (isEditMode ? `Edit Category: ${categoriesToCreate[0].name}` : 'Add New Category')}
-                            </h2>
-                            <button onClick={() => setShowModal(false)} className="close-btn" title="Close Modal">&times;</button>
-                        </div>
+                                                                            <div className="ealm-modal-overlay" style={{ zIndex: 10000 }} onClick={(e) => { if (e.target === e.currentTarget) setShowModal(false); }}>
+                                                                                <div className="ealm-modal" style={{ width: '580px', maxWidth: '95vw' }}>
+                                                                                    {/* Header */}
+                                                                                    <div className="ealm-modal-header">
+                                                                                        <div>
+                                                                                            <h3 style={{ margin: 0, fontSize: '1.05rem', fontWeight: 700, color: '#0f172a' }}>
+                                                                                                {isEditMode ? 'Edit Category' : 'Add New Category'}
+                                                                                            </h3>
+                                                                                            <p style={{ margin: '2px 0 0 0', fontSize: '0.78rem', color: '#64748b' }}>
+                                                                                                Define the category name and its sub-categories.
+                                                                                            </p>
+                                                                                        </div>
+                                                                                        <button
+                                                                                            type="button"
+                                                                                            className="ealm-modal-close"
+                                                                                            onClick={() => setShowModal(false)}
+                                                                                        >
+                                                                                            &times;
+                                                                                        </button>
+                                                                                    </div>
 
-                        <div className="modal-body">
-                            <div className="categories-creation-list">
-                                {categoriesToCreate.map((cat, catIdx) => (
-                                    <div key={catIdx} className="category-form-row">
-                                        <div className="category-main-inputs">
-                                            <div style={{ flex: 1.5 }}>
-                                                <label>Category Name</label>
-                                                <input
-                                                    type="text"
-                                                    className="form-control"
-                                                    placeholder="e.g. Mobile Phones, Cloud Servers"
-                                                    value={cat.name}
-                                                    onChange={(e) => handleCategoryChange(catIdx, 'name', e.target.value)}
-                                                    disabled={isViewMode}
-                                                />
-                                            </div>
-                                            <div style={{ flex: 1 }}>
-                                                <label>Sub-categories</label>
-                                                <div style={{ marginBottom: '12px' }}>
-                                                    {cat.subCategories && cat.subCategories.length > 0 ? (
-                                                        cat.subCategories.map((subName, subIdx) => (
-                                                            <div key={subIdx} style={{ display: 'flex', gap: '8px', marginBottom: '8px' }}>
-                                                                <input
-                                                                    type="text"
-                                                                    className="form-control"
-                                                                    placeholder="e.g. Laptops, Desktops"
-                                                                    value={subName}
-                                                                    onChange={(e) => handleSubCategoryChange(catIdx, subIdx, e.target.value)}
-                                                                    style={{
-                                                                        fontSize: '0.85rem',
-                                                                        flex: 1,
-                                                                        backgroundColor: isViewMode ? '#f8fafc' : 'white',
-                                                                        color: isViewMode ? '#334155' : 'inherit',
-                                                                        fontWeight: isViewMode ? '500' : 'normal'
-                                                                    }}
-                                                                    disabled={isViewMode}
-                                                                />
-                                                                {!isViewMode && (
-                                                                    <button
-                                                                        className="btn-icon-danger"
-                                                                        onClick={() => handleRemoveSubCategory(catIdx, subIdx)}
-                                                                        title="Remove Sub-Category"
-                                                                    >
-                                                                        <i className="bi bi-trash"></i>
-                                                                    </button>
-                                                                )}
-                                                            </div>
-                                                        ))
-                                                    ) : (
-                                                        <div style={{
-                                                            padding: '12px',
-                                                            background: '#f8fafc',
-                                                            borderRadius: '8px',
-                                                            border: '1px dashed #cbd5e1',
-                                                            color: '#94a3b8',
-                                                            fontSize: '0.85rem',
-                                                            textAlign: 'center'
-                                                        }}>
-                                                            No sub-categories defined.
-                                                        </div>
-                                                    )}
-                                                    {!isViewMode && (
-                                                        <button
-                                                            onClick={() => handleAddSubCategory(catIdx)}
-                                                            style={{
-                                                                background: '#f0f9ff',
-                                                                color: '#0ea5e9',
-                                                                border: '1px solid #7dd3fc',
-                                                                padding: '8px 12px',
-                                                                borderRadius: '8px',
-                                                                fontSize: '0.8rem',
-                                                                fontWeight: '500',
-                                                                cursor: 'pointer',
-                                                                display: 'flex',
-                                                                alignItems: 'center',
-                                                                gap: '6px',
-                                                                width: '100%',
-                                                                justifyContent: 'center'
-                                                            }}
-                                                        >
-                                                            <i className="bi bi-plus-circle"></i> Add Subcategory
-                                                        </button>
-                                                    )}
-                                                </div>
-                                            </div>
-                                            <div style={{ display: 'flex', alignItems: 'center', marginTop: '25px' }}>
-                                                <label className="toggle-switch">
-                                                    <input
-                                                        type="checkbox"
-                                                        checked={cat.active}
-                                                        onChange={(e) => handleCategoryChange(catIdx, 'active', e.target.checked)}
-                                                        disabled={isViewMode}
-                                                    />
-                                                    <span className="slider round"></span>
-                                                </label>
-                                                <span style={{ marginLeft: '8px', fontSize: '0.85rem', fontWeight: '500' }}>Active</span>
-                                            </div>
+                                                                                    {/* Body */}
+                                                                                    <div className="ealm-modal-body" style={{ display: 'flex', flexDirection: 'column', gap: '18px' }}>
+                                                                                        {/* Category Name */}
+                                                                                        <div>
+                                                                                            <label style={{ display: 'block', fontSize: '0.84rem', fontWeight: 600, color: '#334155', marginBottom: '6px' }}>
+                                                                                                Category Name <span style={{ color: '#ef4444' }}>*</span>
+                                                                                            </label>
+                                                                                            <input
+                                                                                                type="text"
+                                                                                                placeholder="e.g. Hardware, Software Licenses, Furniture"
+                                                                                                value={categoriesToCreate[0]?.name || ''}
+                                                                                                onChange={(e) => handleCategoryChange(0, 'name', e.target.value)}
+                                                                                                style={{
+                                                                                                    width: '100%',
+                                                                                                    height: '38px',
+                                                                                                    padding: '6px 12px',
+                                                                                                    borderRadius: '8px',
+                                                                                                    border: '1px solid #cbd5e1',
+                                                                                                    fontSize: '0.85rem',
+                                                                                                    outline: 'none',
+                                                                                                    boxSizing: 'border-box'
+                                                                                                }}
+                                                                                                autoFocus
+                                                                                            />
+                                                                                        </div>
 
-                                            {/* Depreciation Rules Section */}
-                                            <div style={{ marginTop: '20px', padding: '15px', background: '#f8fafc', borderRadius: '8px', border: '1px solid #e2e8f0' }}>
-                                                <h4 style={{ fontSize: '0.95rem', fontWeight: '600', marginBottom: '12px', color: '#1e293b' }}>Financial & Depreciation Rules</h4>
-                                                <div style={{ display: 'flex', gap: '16px', flexWrap: 'wrap' }}>
-                                                    <div style={{ flex: 1, minWidth: '200px' }}>
-                                                        <label style={{ fontSize: '0.85rem', color: '#475569', marginBottom: '4px', display: 'block' }}>Depreciation Method</label>
-                                                        <select
-                                                            className="form-control"
-                                                            value={cat.depreciationMethod || 'NONE'}
-                                                            onChange={(e) => handleCategoryChange(catIdx, 'depreciationMethod', e.target.value)}
-                                                            disabled={isViewMode}
-                                                        >
-                                                            <option value="NONE">None (Do not depreciate)</option>
-                                                            <option value="STRAIGHT_LINE">Straight Line</option>
-                                                            <option value="DECLINING_BALANCE">Declining Balance</option>
-                                                        </select>
-                                                    </div>
-                                                    <div style={{ flex: 1, minWidth: '150px' }}>
-                                                        <label style={{ fontSize: '0.85rem', color: '#475569', marginBottom: '4px', display: 'block' }}>Useful Life (Months)</label>
-                                                        <input
-                                                            type="number"
-                                                            className="form-control"
-                                                            placeholder="e.g. 36"
-                                                            value={cat.usefulLifeMonths || 0}
-                                                            onChange={(e) => handleCategoryChange(catIdx, 'usefulLifeMonths', parseInt(e.target.value) || 0)}
-                                                            disabled={isViewMode}
-                                                        />
-                                                    </div>
-                                                    <div style={{ flex: 1, minWidth: '150px' }}>
-                                                        <label style={{ fontSize: '0.85rem', color: '#475569', marginBottom: '4px', display: 'block' }}>Salvage Value (₹)</label>
-                                                        <input
-                                                            type="number"
-                                                            className="form-control"
-                                                            placeholder="e.g. 1000"
-                                                            value={cat.salvageValue || 0}
-                                                            onChange={(e) => handleCategoryChange(catIdx, 'salvageValue', parseFloat(e.target.value) || 0)}
-                                                            disabled={isViewMode}
-                                                        />
-                                                    </div>
-                                                </div>
-                                            </div>
-                                        </div>
+                                                                                        {/* Status */}
+                                                                                        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '12px 16px', background: '#f8fafc', borderRadius: '8px', border: '1px solid #e2e8f0' }}>
+                                                                                            <div>
+                                                                                                <div style={{ fontSize: '0.84rem', fontWeight: 600, color: '#1e293b' }}>Category Status</div>
+                                                                                                <div style={{ fontSize: '0.75rem', color: '#64748b' }}>Active categories can be selected for assets</div>
+                                                                                            </div>
+                                                                                            <button
+                                                                                                type="button"
+                                                                                                onClick={() => handleCategoryChange(0, 'active', !categoriesToCreate[0]?.active)}
+                                                                                                style={{
+                                                                                                    padding: '6px 14px',
+                                                                                                    borderRadius: '8px',
+                                                                                                    border: 'none',
+                                                                                                    background: categoriesToCreate[0]?.active ? '#dcfce7' : '#fee2e2',
+                                                                                                    color: categoriesToCreate[0]?.active ? '#166534' : '#991b1b',
+                                                                                                    fontWeight: 600,
+                                                                                                    fontSize: '0.78rem',
+                                                                                                    cursor: 'pointer'
+                                                                                                }}
+                                                                                            >
+                                                                                                {categoriesToCreate[0]?.active ? 'Active' : 'Inactive'}
+                                                                                            </button>
+                                                                                        </div>
 
-                                        {/* Dynamic Fields Section */}
-                                        <div className="fields-config-area">
-                                            <div className="fields-header">
-                                                <h4>Category-Specific Dynamic Fields</h4>
-                                                {!isViewMode && (
-                                                    <button
-                                                        className="btn-primary-field"
-                                                        onClick={() => handleAddField(catIdx)}
-                                                        style={{
-                                                            background: '#3b82f6',
-                                                            color: 'white',
-                                                            border: 'none',
-                                                            padding: '8px 16px',
-                                                            borderRadius: '8px',
-                                                            fontSize: '0.85rem',
-                                                            fontWeight: '600',
-                                                            cursor: 'pointer',
-                                                            display: 'flex',
-                                                            alignItems: 'center',
-                                                            gap: '6px',
-                                                            transition: 'all 0.2s ease'
-                                                        }}
-                                                        onMouseOver={(e) => {
-                                                            e.target.style.background = '#2563eb';
-                                                            e.target.style.transform = 'translateY(-1px)';
-                                                        }}
-                                                        onMouseOut={(e) => {
-                                                            e.target.style.background = '#3b82f6';
-                                                            e.target.style.transform = 'translateY(0)';
-                                                        }}
-                                                    >
-                                                        <i className="bi bi-plus"></i> Add Field Configuration
-                                                    </button>
-                                                )}
-                                            </div>
+                                                                                        {/* Sub-categories */}
+                                                                                        <div>
+                                                                                            <label style={{ display: 'block', fontSize: '0.84rem', fontWeight: 600, color: '#334155', marginBottom: '4px' }}>
+                                                                                                Sub-categories <span style={{ fontWeight: 400, color: '#94a3b8' }}>(Optional)</span>
+                                                                                            </label>
+                                                                                            <p style={{ margin: '0 0 8px 0', fontSize: '0.75rem', color: '#64748b' }}>
+                                                                                                Type a sub-category name and click Add (or press Enter)
+                                                                                            </p>
+                                                                                            <div style={{ display: 'flex', gap: '8px', marginBottom: '10px' }}>
+                                                                                                <input
+                                                                                                    type="text"
+                                                                                                    placeholder="e.g. Laptops, Desktops, Monitors"
+                                                                                                    value={modalSubInput}
+                                                                                                    onChange={(e) => setModalSubInput(e.target.value)}
+                                                                                                    onKeyDown={(e) => {
+                                                                                                        if (e.key === 'Enter') {
+                                                                                                            e.preventDefault();
+                                                                                                            handleModalAddSub();
+                                                                                                        }
+                                                                                                    }}
+                                                                                                    style={{
+                                                                                                        flex: 1,
+                                                                                                        height: '36px',
+                                                                                                        padding: '6px 12px',
+                                                                                                        borderRadius: '8px',
+                                                                                                        border: '1px solid #cbd5e1',
+                                                                                                        fontSize: '0.82rem',
+                                                                                                        outline: 'none',
+                                                                                                        boxSizing: 'border-box'
+                                                                                                    }}
+                                                                                                />
+                                                                                                <button
+                                                                                                    type="button"
+                                                                                                    onClick={handleModalAddSub}
+                                                                                                    style={{
+                                                                                                        height: '36px',
+                                                                                                        padding: '0 16px',
+                                                                                                        background: '#00B3A4',
+                                                                                                        color: '#ffffff',
+                                                                                                        border: 'none',
+                                                                                                        borderRadius: '8px',
+                                                                                                        fontSize: '0.8rem',
+                                                                                                        fontWeight: 600,
+                                                                                                        cursor: 'pointer',
+                                                                                                        display: 'inline-flex',
+                                                                                                        alignItems: 'center',
+                                                                                                        gap: '4px'
+                                                                                                    }}
+                                                                                                >
+                                                                                                    <i className="bi bi-plus-lg"></i> Add
+                                                                                                </button>
+                                                                                            </div>
 
-                                            {cat.fieldConfigs.length > 0 ? (
-                                                <div className="fields-grid">
-                                                    <div className="fields-grid-header">
-                                                        <span>Field Label</span>
-                                                        <span>Data Type</span>
-                                                        <span style={{ textAlign: 'center' }}>Mandatory</span>
-                                                        <span></span>
-                                                    </div>
-                                                    {cat.fieldConfigs.map((field, fieldIdx) => (
-                                                        <div key={fieldIdx} className="field-config-row">
-                                                            <input
-                                                                type="text"
-                                                                placeholder="e.g. Processor Type"
-                                                                className="form-control"
-                                                                value={field.fieldName}
-                                                                onChange={(e) => handleFieldChange(catIdx, fieldIdx, 'fieldName', e.target.value)}
-                                                                disabled={isViewMode}
-                                                            />
-                                                            <select
-                                                                className="form-control"
-                                                                value={field.fieldType}
-                                                                onChange={(e) => handleFieldChange(catIdx, fieldIdx, 'fieldType', e.target.value)}
-                                                                disabled={isViewMode}
-                                                            >
-                                                                <option value="">-- Select Type --</option>
-                                                                {FIELD_TYPES.map(type => (
-                                                                    <option key={type} value={type}>{type}</option>
-                                                                ))}
-                                                            </select>
-                                                            <div style={{ textAlign: 'center' }}>
-                                                                <input
-                                                                    type="checkbox"
-                                                                    checked={field.mandatory}
-                                                                    onChange={(e) => handleFieldChange(catIdx, fieldIdx, 'mandatory', e.target.checked)}
-                                                                    style={{ width: '18px', height: '18px' }}
-                                                                    disabled={isViewMode}
-                                                                />
-                                                            </div>
-                                                            {!isViewMode && (
-                                                                <button className="btn-icon-danger" onClick={() => handleRemoveField(catIdx, fieldIdx)}>
-                                                                    <i className="bi bi-trash3"></i>
-                                                                </button>
-                                                            )}
-                                                        </div>
-                                                    ))}
-                                                </div>
-                                            ) : (
-                                                <div className="no-fields-msg">
-                                                    No specific dynamic fields defined for this category.
-                                                </div>
-                                            )}
-                                        </div>
-                                    </div>
-                                ))}
-                            </div>
-                        </div>
+                                                                                            {/* Chips list */}
+                                                                                            {categoriesToCreate[0]?.subCategories && categoriesToCreate[0].subCategories.length > 0 ? (
+                                                                                                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', maxHeight: '120px', overflowY: 'auto', padding: '2px' }}>
+                                                                                                    {categoriesToCreate[0].subCategories.map((subName, subIdx) => (
+                                                                                                        <span
+                                                                                                            key={subIdx}
+                                                                                                            style={{
+                                                                                                                background: '#f0fdfa',
+                                                                                                                color: '#0f766e',
+                                                                                                                border: '1px solid #99f6e4',
+                                                                                                                padding: '4px 10px',
+                                                                                                                borderRadius: '6px',
+                                                                                                                fontSize: '0.78rem',
+                                                                                                                fontWeight: 500,
+                                                                                                                display: 'inline-flex',
+                                                                                                                alignItems: 'center',
+                                                                                                                gap: '6px'
+                                                                                                            }}
+                                                                                                        >
+                                                                                                            <i className="bi bi-tag-fill" style={{ fontSize: '0.65rem' }}></i>
+                                                                                                            {subName}
+                                                                                                            <button
+                                                                                                                type="button"
+                                                                                                                onClick={() => handleRemoveSubCategory(0, subIdx)}
+                                                                                                                style={{ border: 'none', background: 'transparent', color: '#0f766e', cursor: 'pointer', padding: 0, fontSize: '0.9rem', lineHeight: 1 }}
+                                                                                                                title={`Remove ${subName}`}
+                                                                                                            >
+                                                                                                                &times;
+                                                                                                            </button>
+                                                                                                        </span>
+                                                                                                    ))}
+                                                                                                </div>
+                                                                                            ) : (
+                                                                                                <div style={{ fontSize: '0.76rem', color: '#94a3b8', fontStyle: 'italic' }}>
+                                                                                                    No sub-categories added yet. You can also add them from the table anytime.
+                                                                                                </div>
+                                                                                            )}
+                                                                                        </div>
+                                                                                    </div>
 
-                        <div className="modal-footer">
-                            <div style={{ flex: 1 }}></div>
-                            <button className="btn-secondary" onClick={() => setShowModal(false)} style={{ minWidth: '100px' }}>{isViewMode ? 'Close' : 'Cancel'}</button>
-                            {!isViewMode && (
-                                <button className="btn-primary" onClick={handleSaveAll} disabled={loading} style={{ minWidth: '160px' }}>
-                                    {loading ? 'Saving Changes...' : (isEditMode ? 'Update Category' : 'Save Category')}
-                                </button>
-                            )}
-                        </div>
-                    </div>
-                </div>
-            )}
+                                                                                    {/* Footer */}
+                                                                                    <div className="ealm-modal-footer">
+                                                                                        <button
+                                                                                            type="button"
+                                                                                            onClick={() => setShowModal(false)}
+                                                                                            style={{
+                                                                                                height: '38px',
+                                                                                                padding: '0 18px',
+                                                                                                borderRadius: '8px',
+                                                                                                border: '1px solid #cbd5e1',
+                                                                                                background: '#ffffff',
+                                                                                                color: '#475569',
+                                                                                                fontSize: '0.84rem',
+                                                                                                fontWeight: 600,
+                                                                                                cursor: 'pointer'
+                                                                                            }}
+                                                                                        >
+                                                                                            Cancel
+                                                                                        </button>
+                                                                                        <button
+                                                                                            type="button"
+                                                                                            onClick={handleSaveAll}
+                                                                                            disabled={loading}
+                                                                                            style={{
+                                                                                                height: '38px',
+                                                                                                padding: '0 20px',
+                                                                                                borderRadius: '8px',
+                                                                                                border: 'none',
+                                                                                                background: '#00B3A4',
+                                                                                                color: '#ffffff',
+                                                                                                fontSize: '0.84rem',
+                                                                                                fontWeight: 600,
+                                                                                                cursor: 'pointer',
+                                                                                                display: 'inline-flex',
+                                                                                                alignItems: 'center',
+                                                                                                gap: '6px'
+                                                                                            }}
+                                                                                        >
+                                                                                            {loading ? 'Saving...' : 'Save Category'}
+                                                                                        </button>
+                                                                                    </div>
+                                                                                </div>
+                                                                            </div>
+                                                                        )}
 
-            <style>{`
+                                                                        <style>{`
                     .category-management { padding: 24px; color: #1e293b; }
                     .section-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 32px; border-bottom: 1px solid #e2e8f0; padding-bottom: 16px; }
                     .section-title { font-size: 1.5rem; font-weight: 700; margin: 0; color: #0f172a; }
                     .section-subtitle { color: #64748b; font-size: 0.95rem; margin-top: 4px; }
+                    .category-management { padding: 0; color: #1e293b; }
                     
                     .asset-table th { background: #14B8A6; color: white; border-bottom: 2px solid #0d9488; font-size: 0.85rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.025em; padding: 16px; }
                     .asset-table td { padding: 16px; vertical-align: middle; border-bottom: 1px solid #f1f5f9; }
@@ -740,15 +1100,12 @@ const AssetCategoryManagement = () => {
                     .mandatory-star { color: #ef4444; font-weight: bold; }
                     .no-fields { color: #cbd5e1; font-size: 0.85rem; }
                     
-                    .status-pill { border: none; padding: 6px 14px; border-radius: 30px; font-size: 0.75rem; font-weight: 600; cursor: pointer; transition: all 0.2s; }
+                    .status-pill { border: none; padding: 6px 14px; border-radius: 8px; font-size: 0.75rem; font-weight: 600; cursor: pointer; transition: all 0.2s; }
                     .status-pill.active { background: #dcfce7; color: #166534; }
                     .status-pill.inactive { background: #fee2e2; color: #991b1b; }
                     .status-pill:hover { opacity: 0.85; transform: translateY(-1px); }
-                    .icon-btn-view { background: #f0f9ff; color: #0369a1; border: 1px solid #7dd3fc; padding: 6px 10px; border-radius: 6px; cursor: pointer; transition: all 0.2s; }
-                    .icon-btn-view:hover { background: #0369a1; color: white; }
-                    
-                    .icon-btn-edit { background: #eff6ff; color: #2563eb; border: 1px solid #3b82f6; padding: 6px 10px; border-radius: 6px; cursor: pointer; }
-                    .icon-btn-delete { background: #fff1f2; color: #e11d48; border: 1px solid #f43f5e; padding: 6px 10px; border-radius: 6px; cursor: pointer; }
+                    .icon-btn-delete { background: #fff1f2; color: #e11d48; border: 1px solid #f43f5e; padding: 6px 10px; border-radius: 8px; cursor: pointer; transition: all 0.2s; }
+                    .icon-btn-delete:hover { background: #fee2e2; color: #be123c; }
 
                     .category-form-row { background: white; padding: 24px; border-radius: 12px; border: 1px solid #e2e8f0; margin-bottom: 24px; box-shadow: 0 4px 6px -1px rgb(0 0 0 / 0.1); }
                     .category-main-inputs { display: flex; gap: 24px; margin-bottom: 24px; border-bottom: 1px solid #f1f5f9; padding-bottom: 24px; align-items: flex-start; }
@@ -852,18 +1209,27 @@ const AssetCategoryManagement = () => {
                         .modal-header, .modal-body, .modal-footer { padding: 16px 20px; }
                         .modal-content.premium-form { max-height: 100vh; border-radius: 0; }
                         .category-main-inputs { flex-direction: column; gap: 16px; }
-                                }
+                    }
+
+                    .category-management .asset-table-container {
+                        overflow: visible !important;
+                    }
+                    .category-management .enterprise-table {
+                        position: relative;
+                    }
+                    .subcat-dropdown-wrapper {
+                        position: relative;
                     }
                 `}</style>
 
-            <ToastNotification
-                isOpen={toast.isOpen}
-                onClose={closeToast}
-                message={toast.message}
-                type={toast.type}
-            />
-        </div>
-    );
+                                                                        <ToastNotification
+                                                                            isOpen={toast.isOpen}
+                                                                            onClose={closeToast}
+                                                                            message={toast.message}
+                                                                            type={toast.type}
+                                                                        />
+                                                                    </div>
+                                                                    );
 };
 
-export default AssetCategoryManagement;
+                                                                    export default AssetCategoryManagement;

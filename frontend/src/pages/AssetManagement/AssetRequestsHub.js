@@ -902,6 +902,16 @@ const AssetRequestsHub = ({ initialTab }) => {
                         {/* ACTION */}
                         <td style={{ textAlign: 'right' }}>
                           <div style={{ display: 'inline-flex', gap: '8px', alignItems: 'center', justifyContent: 'flex-end' }}>
+                            {r.status === 'AWAITING_PROCUREMENT' && process.env.REACT_APP_PROCUREMENT_V2 === 'true' && (
+                              <button
+                                type="button"
+                                className="arh-btn-assign-asset"
+                                style={{ background: '#0f766e', borderColor: '#0f766e', color: '#ffffff' }}
+                                onClick={() => navigate('/procurement/purchases', { state: { prefillRequest: r } })}
+                              >
+                                Create purchase request
+                              </button>
+                            )}
                             {isManagerApproved ? (
                               <button
                                 type="button"

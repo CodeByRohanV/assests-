@@ -189,7 +189,7 @@ const MyAssetRequests = () => {
                     style={{
                         padding: '10px 20px',
                         borderRadius: '9px',
-                        background: 'linear-gradient(135deg, #0B7F72 0%, #086358 100%)',
+                        background: '#1D6774',
                         color: '#FFFFFF',
                         fontSize: '13.5px',
                         fontWeight: 700,
@@ -198,7 +198,7 @@ const MyAssetRequests = () => {
                         display: 'inline-flex',
                         alignItems: 'center',
                         gap: '8px',
-                        boxShadow: '0 4px 12px rgba(11, 127, 114, 0.25)',
+                        boxShadow: '0 4px 12px rgba(29, 103, 116, 0.25)',
                         transition: 'all 0.15s ease'
                     }}
                 >
@@ -267,7 +267,7 @@ const MyAssetRequests = () => {
                         })}
                     </div>
                 ) : (
-                    <div className="ealm-empty-state" style={{ background: '#FFFFFF', border: '1px solid #E2E8F0', borderRadius: '12px', padding: '36px', textAlign: 'center' }}>
+                    <div className="ealm-empty-state" style={{ background: '#FFFFFF', border: '1px solid #E2E8F0', borderRadius: '8px', padding: '36px', textAlign: 'center' }}>
                         <i className="bi bi-pc-display" style={{ fontSize: '36px', color: '#CBD5E1', display: 'block', marginBottom: '10px' }} />
                         <h4 style={{ margin: '0 0 6px', fontWeight: 700, color: '#0F172A' }}>No Assets Currently Assigned</h4>
                         <p style={{ margin: '0 0 16px', color: '#64748B', fontSize: '13.5px' }}>You do not have any physical hardware checked out to your profile.</p>
@@ -276,7 +276,7 @@ const MyAssetRequests = () => {
                             style={{
                                 padding: '8px 16px',
                                 borderRadius: '8px',
-                                background: '#0B7F72',
+                                background: '#1D6774',
                                 color: '#FFFFFF',
                                 border: 'none',
                                 fontWeight: 600,
@@ -298,24 +298,24 @@ const MyAssetRequests = () => {
                     </h4>
                     <button
                         onClick={() => navigate('/requests')}
-                        style={{ background: 'none', border: 'none', color: '#0B7F72', fontWeight: 600, fontSize: '13px', cursor: 'pointer' }}
+                        style={{ background: 'none', border: 'none', color: '#1D6774', fontWeight: 600, fontSize: '13px', cursor: 'pointer' }}
                     >
                         View all in Requests Hub <i className="bi bi-arrow-right" />
                     </button>
                 </div>
 
-                <div style={{ background: '#FFFFFF', border: '1px solid #E2E8F0', borderRadius: '12px', overflow: 'hidden' }}>
+                <div style={{ background: '#FFFFFF', border: '1px solid #E2ECEE', borderRadius: '8px', overflow: 'hidden' }}>
                     {requestsLoading ? (
                         <div style={{ textAlign: 'center', padding: '30px', color: '#64748B' }}>Loading requests...</div>
                     ) : myRequests.length > 0 ? (
                         <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', fontSize: '13px' }}>
                             <thead>
-                                <tr style={{ background: '#F8FAFC', borderBottom: '1px solid #E2E8F0' }}>
-                                    <th style={{ padding: '12px 16px', color: '#475569', fontWeight: 700 }}>Request</th>
-                                    <th style={{ padding: '12px 16px', color: '#475569', fontWeight: 700 }}>Status</th>
-                                    <th style={{ padding: '12px 16px', color: '#475569', fontWeight: 700 }}>Next Action</th>
-                                    <th style={{ padding: '12px 16px', color: '#475569', fontWeight: 700 }}>Priority & Date</th>
-                                    <th style={{ padding: '12px 16px', textAlign: 'right', color: '#475569', fontWeight: 700 }}>Action</th>
+                                <tr style={{ background: '#F7FBFA', borderBottom: '1px solid #E5EEF0' }}>
+                                    <th style={{ padding: '12px 16px', color: '#546E7A', fontWeight: 700 }}>Request</th>
+                                    <th style={{ padding: '12px 16px', color: '#546E7A', fontWeight: 700 }}>Status</th>
+                                    <th style={{ padding: '12px 16px', color: '#546E7A', fontWeight: 700 }}>Next Action</th>
+                                    <th style={{ padding: '12px 16px', color: '#546E7A', fontWeight: 700 }}>Priority & Date</th>
+                                    <th style={{ padding: '12px 16px', textAlign: 'right', color: '#546E7A', fontWeight: 700 }}>Action</th>
                                 </tr>
                             </thead>
                             <tbody>
@@ -325,7 +325,7 @@ const MyAssetRequests = () => {
                                     const isAllocated = r.status === 'ALLOCATED';
 
                                     return (
-                                        <tr key={r.id} style={{ borderBottom: '1px solid #F1F5F9' }}>
+                                        <tr key={r.id} style={{ borderBottom: '1px solid #EDF3F5' }}>
                                             <td style={{ padding: '12px 16px' }}>
                                                 <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                                                     <i className={`bi ${getIconForCategory(r.category)} text-primary`} style={{ fontSize: '16px' }} />
@@ -333,7 +333,7 @@ const MyAssetRequests = () => {
                                                         <div style={{ fontWeight: 700, color: '#0F172A' }}>{r.category}</div>
                                                         <div style={{ fontSize: '11px', color: '#64748B' }}>
                                                             <span 
-                                                                style={{ color: '#0B7F72', fontWeight: 600, cursor: 'pointer', textDecoration: 'underline' }} 
+                                                                style={{ color: '#1D6774', fontWeight: 600, cursor: 'pointer', textDecoration: 'underline' }} 
                                                                 onClick={() => setTimelineRequestId(r.id)}
                                                             >
                                                                 {r.requestNumber || `REQ-${r.id}`}
@@ -379,7 +379,7 @@ const MyAssetRequests = () => {
                                                             style={{
                                                                 padding: '5px 12px',
                                                                 borderRadius: '6px',
-                                                                background: '#0B7F72',
+                                                                background: '#1D6774',
                                                                 color: '#FFFFFF',
                                                                 border: 'none',
                                                                 fontSize: '12px',
@@ -388,7 +388,7 @@ const MyAssetRequests = () => {
                                                                 display: 'inline-flex',
                                                                 alignItems: 'center',
                                                                 gap: '4px',
-                                                                boxShadow: '0 2px 6px rgba(11, 127, 114, 0.25)'
+                                                                boxShadow: '0 2px 6px rgba(29, 103, 116, 0.25)'
                                                             }}
                                                         >
                                                             <i className="bi bi-check2" /> Confirm Receipt

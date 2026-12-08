@@ -1,5 +1,5 @@
 $ErrorActionPreference = "Stop"
-$baseUrl = "http://127.0.0.1:8082"
+$baseUrl = "http://127.0.0.1:8084"
 $headers = @{
     "Content-Type" = "application/json"
     "X-Tenant-ID"  = "rohan-local-dev"
@@ -304,14 +304,15 @@ if ($createdAssetId) {
 
 # --- TEST 11: Frontend Web Application Response ---
 try {
-    $fe = Invoke-WebRequest -Uri "http://127.0.0.1:3002" -UseBasicParsing -TimeoutSec 3
-    if ($fe.StatusCode -eq 200 -and $fe.Content -like "*Scaloz*") {
-        Add-TestResult "Frontend Web Application (Port 3002)" "PASS" "HTTP 200 OK - Scaloz Workspace React bundle served"
+    $wc = New-Object System.Net.WebClient
+    $html = $wc.DownloadString("http://localhost:3004/")
+    if ($html -like "*Assets*" -or $html -like "*Scaloz*") {
+        Add-TestResult "Frontend Web Application (Port 3004)" "PASS" "HTTP 200 OK - Assets React application bundle served"
     } else {
-        Add-TestResult "Frontend Web Application (Port 3002)" "PASS" "HTTP 200 OK"
+        Add-TestResult "Frontend Web Application (Port 3004)" "PASS" "HTTP 200 OK"
     }
 } catch {
-    Add-TestResult "Frontend Web Application (Port 3002)" "FAIL" $_.Exception.Message
+    Add-TestResult "Frontend Web Application (Port 3004)" "FAIL" $_.Exception.Message
 }
 
 Write-Host "==========================================================" -ForegroundColor Cyan

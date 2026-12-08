@@ -436,7 +436,7 @@ const TeamAssetRequests = () => {
                     <button
                         onClick={() => window.history.back()}
                         style={{
-                            background: '#0B7F72',
+                            background: '#1D6774',
                             color: '#ffffff',
                             border: 'none',
                             borderRadius: '8px',
@@ -467,7 +467,7 @@ const TeamAssetRequests = () => {
                 @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap');
 
                 .ta-btn-focus:focus-visible {
-                    outline: 2px solid #0B7F72 !important;
+                    outline: 2px solid #1D6774 !important;
                     outline-offset: 2px !important;
                 }
                 .ta-member-item {
@@ -479,8 +479,8 @@ const TeamAssetRequests = () => {
                     background: #F7F9FB;
                 }
                 .ta-member-item[aria-current="true"] {
-                    background: #E8F5F2 !important;
-                    border-color: #0B7F72 !important;
+                    background: #E0F4F5 !important;
+                    border-color: #1D6774 !important;
                 }
                 .ta-table-row {
                     transition: background 0.15s ease;
@@ -829,7 +829,7 @@ const TeamAssetRequests = () => {
                             onClick={() => { setSearchTerm(''); setSelectedCategory('ALL'); }}
                             className="ta-btn-focus"
                             style={{
-                                background: '#0B7F72',
+                                background: '#1D6774',
                                 color: '#ffffff',
                                 border: 'none',
                                 borderRadius: '8px',
@@ -937,7 +937,7 @@ const TeamAssetRequests = () => {
                                                         minWidth: '28px',
                                                         padding: '0 10px',
                                                         borderRadius: '9999px',
-                                                        background: assetCount > 0 ? '#0B7F72' : '#EAEEF3',
+                                                        background: assetCount > 0 ? '#1D6774' : '#EAEEF3',
                                                         color: assetCount > 0 ? '#ffffff' : '#4A5563',
                                                         fontSize: '13px',
                                                         fontWeight: 700,
@@ -1109,7 +1109,7 @@ const TeamAssetRequests = () => {
                                                                             {asset.name}
                                                                         </div>
                                                                         {asset.serialNumber && !String(asset.serialNumber).startsWith('AST-') && (
-                                                                            <div style={{ fontSize: '12px', fontWeight: 600, color: '#0B7F72', marginTop: '3px' }}>
+                                                                            <div style={{ fontSize: '12px', fontWeight: 600, color: '#1D6774', marginTop: '3px' }}>
                                                                                 {asset.serialNumber}
                                                                             </div>
                                                                         )}
@@ -1233,7 +1233,7 @@ const TeamAssetRequests = () => {
                                                             {asset.name}
                                                         </div>
                                                         {asset.serialNumber && !String(asset.serialNumber).startsWith('AST-') && (
-                                                            <div style={{ fontSize: '12px', fontWeight: 600, color: '#0B7F72', marginTop: '3px' }}>
+                                                            <div style={{ fontSize: '12px', fontWeight: 600, color: '#1D6774', marginTop: '3px' }}>
                                                                 {asset.serialNumber}
                                                             </div>
                                                         )}
@@ -1382,7 +1382,7 @@ const TeamAssetRequests = () => {
                                 style={{
                                     height: '38px',
                                     padding: '0 18px',
-                                    background: '#0B7F72',
+                                    background: '#1D6774',
                                     color: '#ffffff',
                                     border: 'none',
                                     borderRadius: '8px',

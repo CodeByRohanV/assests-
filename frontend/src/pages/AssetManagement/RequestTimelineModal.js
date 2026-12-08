@@ -51,13 +51,12 @@ const RequestTimelineModal = ({ requestId, isOpen, onClose }) => {
     if (!dateStr) return '-';
     try {
       const d = new Date(dateStr);
-      return d.toLocaleDateString('en-GB', {
-        day: '2-digit',
-        month: 'short',
-        year: 'numeric',
-        hour: '2-digit',
-        minute: '2-digit',
-      });
+      if (isNaN(d.getTime())) return dateStr;
+      const dd = String(d.getDate()).padStart(2, '0');
+      const mm = String(d.getMonth() + 1).padStart(2, '0');
+      const hh = String(d.getHours()).padStart(2, '0');
+      const min = String(d.getMinutes()).padStart(2, '0');
+      return `${dd}-${mm}-${d.getFullYear()} ${hh}:${min}`;
     } catch {
       return dateStr;
     }
@@ -120,7 +119,7 @@ const RequestTimelineModal = ({ requestId, isOpen, onClose }) => {
 
               {/* Reserved Asset Card if present */}
               {data.reservedAsset && (
-                <div style={{ background: '#F5F3FF', border: '1px solid #DDD6FE', borderRadius: '10px', padding: '12px 16px' }}>
+                <div style={{ background: '#F5F3FF', border: '1px solid #DDD6FE', borderRadius: '8px', padding: '12px 16px' }}>
                   <div style={{ fontSize: '13px', fontWeight: 700, color: '#5B21B6', display: 'flex', alignItems: 'center', gap: '6px' }}>
                     <i className="bi bi-shield-check" /> Reserved Stock Equipment
                   </div>
@@ -132,7 +131,7 @@ const RequestTimelineModal = ({ requestId, isOpen, onClose }) => {
 
               {/* Allocated Asset Card if present */}
               {data.allocatedAsset && (
-                <div style={{ background: '#ECFDF5', border: '1px solid #A7F3D0', borderRadius: '10px', padding: '12px 16px' }}>
+                <div style={{ background: '#ECFDF5', border: '1px solid #A7F3D0', borderRadius: '8px', padding: '12px 16px' }}>
                   <div style={{ fontSize: '13px', fontWeight: 700, color: '#047857', display: 'flex', alignItems: 'center', gap: '6px' }}>
                     <i className="bi bi-check-circle-fill" /> Allocated Equipment Handover
                   </div>

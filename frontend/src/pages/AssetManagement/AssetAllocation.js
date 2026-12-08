@@ -1,4 +1,5 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
 import Select from 'react-select';
 import api from "../../api";
 import SmartDatePicker from "../../components/SmartDatePicker";
@@ -42,50 +43,88 @@ const customSelectStyles = {
     container: (provided) => ({
         ...provided,
         width: '100%',
+        minWidth: 0,
         maxWidth: '100%',
         boxSizing: 'border-box'
     }),
     control: (provided, state) => ({
         ...provided,
-        border: '2px solid #e5e7eb',
-        fontSize: '0.85rem',
-        color: '#374151',
+        borderRadius: '8px',
+        border: state.isFocused ? '1px solid var(--color-cta, #00B3A4)' : '1px solid #cbd5e1',
+        fontSize: '0.84rem',
+        color: '#1e293b',
         background: '#ffffff',
         minHeight: '38px',
+        height: '38px',
+        minWidth: 0,
         width: '100%',
         maxWidth: '100%',
         boxSizing: 'border-box',
         boxShadow: state.isFocused
-            ? '0 0 0 3px rgba(59,130,246,0.1)'
-            : '0 1px 2px rgba(0,0,0,0.05)'
+            ? '0 0 0 3px rgba(0, 179, 164, 0.15)'
+            : 'none',
+        '&:hover': {
+            borderColor: '#94a3b8'
+        }
     }),
 
     valueContainer: (provided) => ({
         ...provided,
-        padding: '0 14px',
-        flex: '1',
-        width: 'auto',
+        padding: '0 12px',
+        height: '36px',
+        display: 'grid',
+        alignItems: 'center',
+        flex: '1 1 0%',
+        minWidth: 0,
+        overflow: 'hidden',
         boxSizing: 'border-box'
+    }),
+
+    placeholder: (provided) => ({
+        ...provided,
+        gridArea: '1 / 1 / 2 / 3',
+        margin: 0,
+        color: '#94a3b8',
+        whiteSpace: 'nowrap',
+        overflow: 'hidden',
+        textOverflow: 'ellipsis'
+    }),
+
+    singleValue: (provided) => ({
+        ...provided,
+        gridArea: '1 / 1 / 2 / 3',
+        margin: 0,
+        color: '#1e293b',
+        whiteSpace: 'nowrap',
+        overflow: 'hidden',
+        textOverflow: 'ellipsis'
+    }),
+
+    indicatorSeparator: () => ({
+        display: 'none'
     }),
 
     input: (provided) => ({
         ...provided,
         margin: 0,
         padding: 0,
-        color: '#374151',
-        fontSize: '0.9rem',
+        color: '#1e293b',
+        fontSize: '0.84rem',
         lineHeight: 'normal',
         background: 'transparent',
         border: 'none',
         boxShadow: 'none',
-        width: 'auto',
-        flex: '1',
-        boxSizing: 'border-box'
+        outline: 'none',
+        minWidth: 0
     }),
 
     indicatorsContainer: (provided) => ({
         ...provided,
-        height: '38px'
+        height: '36px',
+        display: 'flex',
+        alignItems: 'center',
+        flexShrink: 0,
+        paddingRight: '4px'
     }),
 
     menu: (provided) => ({
@@ -135,12 +174,17 @@ const customSelectStyles = {
 
 
 const AssetAllocation = ({ onAssetChange }) => {
+    const location = useLocation();
+    const navigate = useNavigate();
     const [allocations, setAllocations] = useState([]);
     const [assets, setAssets] = useState([]);
     const [employees, setEmployees] = useState([]);
     const [showModal, setShowModal] = useState(false);
+    const [isSubmitting, setIsSubmitting] = useState(false);
     const [showViewModal, setShowViewModal] = useState(false);
     const [viewingAllocation, setViewingAllocation] = useState(null);
+    const viewDrawerRef = useRef(null);
+    const lastEyeBtnRef = useRef(null);
     const [showPreviewModal, setShowPreviewModal] = useState(false);
     const [previewItem, setPreviewItem] = useState({ title: '', image: '' });
     const [loading, setLoading] = useState(false);
@@ -225,7 +269,6 @@ const AssetAllocation = ({ onAssetChange }) => {
     };
 
     const fetchEmployees = async () => {
-        if (!token) return;
         try {
             const res = await api.get('/employees');
             const data = Array.isArray(res.data) ? res.data : (res.data?.content || []);
@@ -277,6 +320,71 @@ const AssetAllocation = ({ onAssetChange }) => {
         }
     };
 
+    useEffect(() => {
+        if (!showViewModal) return;
+
+        const drawerEl = viewDrawerRef.current;
+        const focusableSelector = 'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+
+        // Move initial focus into the drawer
+        const focusTimer = setTimeout(() => {
+            if (!drawerEl) return;
+            const focusables = drawerEl.querySelectorAll(focusableSelector);
+            if (focusables.length > 0) {
+                focusables[0].focus();
+            } else {
+                drawerEl.focus();
+            }
+        }, 0);
+
+        const handleKeyDown = (e) => {
+            if (e.key === 'Escape') {
+                e.preventDefault();
+                setShowViewModal(false);
+                return;
+            }
+            if (e.key === 'Tab' && drawerEl) {
+                const focusables = Array.from(drawerEl.querySelectorAll(focusableSelector));
+                if (focusables.length === 0) return;
+                const first = focusables[0];
+                const last = focusables[focusables.length - 1];
+                if (e.shiftKey) {
+                    if (document.activeElement === first || !drawerEl.contains(document.activeElement)) {
+                        e.preventDefault();
+                        last.focus();
+                    }
+                } else {
+                    if (document.activeElement === last || !drawerEl.contains(document.activeElement)) {
+                        e.preventDefault();
+                        first.focus();
+                    }
+                }
+            }
+        };
+
+        document.addEventListener('keydown', handleKeyDown);
+        return () => {
+            clearTimeout(focusTimer);
+            document.removeEventListener('keydown', handleKeyDown);
+            if (lastEyeBtnRef.current && typeof lastEyeBtnRef.current.focus === 'function') {
+                lastEyeBtnRef.current.focus();
+            }
+        };
+    }, [showViewModal]);
+
+    useEffect(() => {
+        const params = new URLSearchParams(location.search);
+        const preselectAssetId = params.get('assetId');
+        if (!preselectAssetId || assets.length === 0) return;
+
+        const matched = assets.find((a) => String(a.id) === String(preselectAssetId));
+        if (matched) {
+            setShowModal(true);
+            handleAssetSelection(matched.id);
+        }
+        navigate('/allocations', { replace: true });
+    }, [location.search, assets, navigate]);
+
     const fetchData = async () => {
         if (!token) return;
         setLoading(true);
@@ -310,14 +418,14 @@ const AssetAllocation = ({ onAssetChange }) => {
 
             // Enrich all existing allocations with full master asset data if missing
             const enrichedAllocations = actualAllocations.map(alc => {
-                const master = (alc.asset?.id ? assetMapById[String(alc.asset.id)] : null) || 
-                               (alc.asset?.assetTag ? assetMapByTag[String(alc.asset.assetTag)] : null);
+                const master = (alc.asset?.id ? assetMapById[String(alc.asset.id)] : null) ||
+                    (alc.asset?.assetTag ? assetMapByTag[String(alc.asset.assetTag)] : null);
                 if (!master) return alc;
 
                 const combinedDyn = { ...(master.dynamicValues || {}), ...(alc.asset?.dynamicValues || {}) };
-                const modelName = alc.asset?.assetModelName || master.assetModelName || 
-                    getDV(combinedDyn, 'Asset Model Name') || getDV(combinedDyn, 'Asset Model') || 
-                    getDV(combinedDyn, 'Model Name') || getDV(combinedDyn, 'Model') || 
+                const modelName = alc.asset?.assetModelName || master.assetModelName ||
+                    getDV(combinedDyn, 'Asset Model Name') || getDV(combinedDyn, 'Asset Model') ||
+                    getDV(combinedDyn, 'Model Name') || getDV(combinedDyn, 'Model') ||
                     getDV(combinedDyn, 'Asset Name') || master.name || alc.asset?.name || '';
 
                 const category = alc.asset?.category || master.category;
@@ -430,16 +538,17 @@ const AssetAllocation = ({ onAssetChange }) => {
     };
 
     const handleSave = async () => {
+        if (isSubmitting) return;
         if (!newAllocation.asset.id) {
-            alert("Please select an asset to issue");
+            showToast("Please select an asset to issue", 'error');
             return;
         }
         if (!newAllocation.employee.employeeId) {
-            alert("Please select an employee to assign");
+            showToast("Please select an employee to assign", 'error');
             return;
         }
         if (!newAllocation.conditionAtIssue || newAllocation.conditionAtIssue.trim() === '') {
-            alert("Please select Condition at Issue");
+            showToast("Please select Condition at Issue", 'error');
             return;
         }
         if (newAllocation.expectedReturnDate) {
@@ -447,17 +556,35 @@ const AssetAllocation = ({ onAssetChange }) => {
             const today = new Date();
             today.setHours(0, 0, 0, 0);
             if (selectedDate < today) {
-                alert("Expected Return Date cannot be in the past");
+                showToast("Expected Return Date cannot be in the past", 'error');
                 return;
             }
         }
+        setIsSubmitting(true);
         try {
             const targetEmployee = employees.find(e => e.employeeId === newAllocation.employee.employeeId);
             const payload = {
                 ...newAllocation,
                 employee: targetEmployee
             };
-            await api.post('/assets/allocations?userId=ADMIN', payload);
+            let actorId = sessionStorage.getItem('employeeId') || localStorage.getItem('employeeId') || '';
+            if (!actorId) {
+                const rawToken = sessionStorage.getItem('scaloz_token') || localStorage.getItem('scaloz_token')
+                    || sessionStorage.getItem('token') || localStorage.getItem('token');
+                if (rawToken && rawToken.split('.').length === 3) {
+                    try {
+                        const claims = JSON.parse(atob(rawToken.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')));
+                        actorId = claims.employeeId || claims.sub || claims.email || '';
+                    } catch (e) {
+                        // Ignore malformed token
+                    }
+                }
+            }
+            const cleanActorId = (actorId && actorId.trim().toUpperCase() !== 'ADMIN') ? actorId.trim() : '';
+            const endpoint = cleanActorId
+                ? `/assets/allocations?userId=${encodeURIComponent(cleanActorId)}`
+                : '/assets/allocations';
+            await api.post(endpoint, payload);
             setShowModal(false);
             setNewAllocation({
                 asset: { id: '' },
@@ -469,11 +596,12 @@ const AssetAllocation = ({ onAssetChange }) => {
                 dynamicValues: {}
             });
             setSelectedAssetDetails(null);
-            // Parallel execution for better performance
+            showToast("Asset allocated successfully", 'success');
             await Promise.all([fetchData(), onAssetChange?.()]);
-            alert("Asset allocated successfully");
         } catch (error) {
             showToast(error.response?.data || "Error allocating asset", 'error');
+        } finally {
+            setIsSubmitting(false);
         }
     };
 
@@ -664,7 +792,7 @@ const AssetAllocation = ({ onAssetChange }) => {
                 .section-card {
                     background: #ffffff;
                     border: 1px solid #e5e7eb;
-                    border-radius: 12px;
+                    border-radius: 8px;
                     padding: 16px;
                     box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
                     transition: all 0.2s ease;
@@ -679,7 +807,7 @@ const AssetAllocation = ({ onAssetChange }) => {
                 .asset-details-card {
                     background: linear-gradient(135deg, #f8fafc 0%, #f1f5f9 100%);
                     border: 1px solid #e2e8f0;
-                    border-radius: 16px;
+                    border-radius: 8px;
                     padding: 24px;
                     box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
                     position: relative;
@@ -1149,101 +1277,119 @@ const AssetAllocation = ({ onAssetChange }) => {
                                     const serial = alc.asset?.serialNumber || getVal('Serial Number') || getVal('Serial No') || getVal('SerialNumber') || getVal('Serial') || '';
 
                                     return (
-                                    <tr key={alc.id}>
-                                        <td style={{ padding: '4px 8px', fontSize: '12px', fontWeight: '700', color: '#0f172a', verticalAlign: 'middle' }}>{alc.allocationId}</td>
-                                        <td style={{ padding: '4px 8px', fontSize: '12px', verticalAlign: 'middle' }}>
-                                            <div style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
-                                                <span style={{ fontWeight: '600', color: '#1e293b' }}>{model}</span>
-                                                <small style={{ color: '#64748b', fontSize: '11px' }}>
-                                                    {serial ? `Serial No: ${serial}` : '-'}
-                                                </small>
-                                            </div>
-                                        </td>
-                                        <td style={{ padding: '4px 8px', fontSize: '12px', verticalAlign: 'middle', whiteSpace: 'nowrap' }}>{getDisplayEmployeeId(alc.employee?.employeeId)}</td>
-                                        <td style={{ padding: '4px 8px', fontSize: '12px', verticalAlign: 'middle', whiteSpace: 'nowrap' }}>{alc.employee?.firstName} {alc.employee?.lastName}</td>
-                                        <td style={{ padding: '4px 8px', fontSize: '12px', verticalAlign: 'middle', whiteSpace: 'nowrap' }}>{alc.allocationDate ? (() => { const d = new Date(alc.allocationDate); return `${String(d.getDate()).padStart(2, '0')}-${String(d.getMonth() + 1).padStart(2, '0')}-${d.getFullYear()}`; })() : 'N/A'}</td>
-                                        <td style={{ padding: '4px 8px', fontSize: '12px', verticalAlign: 'middle', whiteSpace: 'nowrap' }}>{alc.expectedReturnDate ? (() => { const d = new Date(alc.expectedReturnDate); return `${String(d.getDate()).padStart(2, '0')}-${String(d.getMonth() + 1).padStart(2, '0')}-${d.getFullYear()}`; })() : '-'}</td>
-                                        <td>
-                                            <span style={{
-                                                padding: '2px 8px',
-                                                borderRadius: 4,
-                                                fontSize: '11px',
-                                                fontWeight: '600',
-                                                background: alc.returnDate ? '#dcfce7' : '#ffedd5',
-                                                color: alc.returnDate ? '#166534' : '#9a3412',
-                                                display: 'inline-block',
-                                                whiteSpace: 'nowrap',
-                                                lineHeight: '1.25'
-                                            }}>
-                                                {alc.returnDate ? 'Returned' : 'Allocated'}
-                                            </span>
-                                        </td>
-                                        <td>
-                                            <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
-                                                <button
-                                                    className="icon-btn-view"
-                                                    title="View Details"
-                                                    onClick={() => {
-                                                        setViewingAllocation(alc);
-                                                        setShowViewModal(true);
-                                                    }}
-                                                    style={{
-                                                        padding: '6px',
-                                                        background: '#f0f9ff',
-                                                        color: '#0369a1',
-                                                        border: 'none',
-                                                        borderRadius: 8,
-                                                        cursor: 'pointer'
-                                                    }}
-                                                >
-                                                    <i className="bi bi-eye"></i>
-                                                </button>
-                                                {!alc.returnDate && (
-                                                    <>
-                                                        <button
-                                                            title="Process Return"
-                                                            onClick={() => {
-                                                                setSelectedAllocation(alc);
-                                                                setReturnData({
-                                                                    conditionAtReturn: '',
-                                                                    returnImage: '',
-                                                                    returnImageName: '',
-                                                                    damageNotes: '',
-                                                                    verifiedBy: `${employeeName || 'Admin'} (${employeeId || 'System'})`
-                                                                });
-                                                                setShowReturnModal(true);
-                                                            }}
+                                        <tr key={alc.id}>
+                                            <td style={{ padding: '4px 8px', fontSize: '12px', fontWeight: '700', color: '#0f172a', verticalAlign: 'middle' }}>{alc.allocationId}</td>
+                                            <td style={{ padding: '4px 8px', fontSize: '12px', verticalAlign: 'middle' }}>
+                                                <div style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
+                                                    <span style={{ fontWeight: '600', color: '#1e293b' }}>{model}</span>
+                                                    <small style={{ color: '#64748b', fontSize: '11px' }}>
+                                                        {serial ? `Serial No: ${serial}` : '-'}
+                                                    </small>
+                                                </div>
+                                            </td>
+                                            <td style={{ padding: '4px 8px', fontSize: '12px', verticalAlign: 'middle', whiteSpace: 'nowrap' }}>{getDisplayEmployeeId(alc.employee?.employeeId)}</td>
+                                            <td style={{ padding: '4px 8px', fontSize: '12px', verticalAlign: 'middle', whiteSpace: 'nowrap' }}>{alc.employee?.firstName} {alc.employee?.lastName}</td>
+                                            <td style={{ padding: '4px 8px', fontSize: '12px', verticalAlign: 'middle', whiteSpace: 'nowrap' }}>{alc.allocationDate ? (() => { const d = new Date(alc.allocationDate); return `${String(d.getDate()).padStart(2, '0')}-${String(d.getMonth() + 1).padStart(2, '0')}-${d.getFullYear()}`; })() : 'N/A'}</td>
+                                            <td style={{ padding: '4px 8px', fontSize: '12px', verticalAlign: 'middle', whiteSpace: 'nowrap' }}>{alc.expectedReturnDate ? (() => { const d = new Date(alc.expectedReturnDate); return `${String(d.getDate()).padStart(2, '0')}-${String(d.getMonth() + 1).padStart(2, '0')}-${d.getFullYear()}`; })() : '-'}</td>
+                                            <td>
+                                                {(() => {
+                                                    const isReturned = !!alc.returnDate;
+                                                    const isAck = !isReturned && (
+                                                        alc.acknowledgementStatus === 'ACKNOWLEDGED' ||
+                                                        alc.acknowledgementStatus === 'ACCEPTED' ||
+                                                        !!alc.acknowledgementTimestamp ||
+                                                        String(alc.asset?.lifecycleState || '').toUpperCase() === 'ACCEPTED'
+                                                    );
+                                                    const bg = isReturned ? '#dcfce7' : isAck ? '#dcfce7' : '#ffedd5';
+                                                    const color = isReturned ? '#166534' : isAck ? '#166534' : '#9a3412';
+                                                    const label = isReturned ? 'Returned' : isAck ? 'Acknowledged' : 'Pending Ack';
+                                                    return (
+                                                        <span
+                                                            title={isAck && alc.acknowledgementTimestamp ? `Acknowledged on ${new Date(alc.acknowledgementTimestamp).toLocaleString('en-IN')}` : undefined}
                                                             style={{
-                                                                padding: '6px',
-                                                                background: '#ecfeff',
-                                                                color: '#0e7490',
-                                                                border: 'none',
-                                                                borderRadius: 8,
-                                                                cursor: 'pointer'
+                                                                padding: '2px 8px',
+                                                                borderRadius: 4,
+                                                                fontSize: '11px',
+                                                                fontWeight: '600',
+                                                                background: bg,
+                                                                color: color,
+                                                                display: 'inline-block',
+                                                                whiteSpace: 'nowrap',
+                                                                lineHeight: '1.25'
                                                             }}
                                                         >
-                                                            <i className="bi bi-arrow-return-left"></i>
-                                                        </button>
-                                                        <button
-                                                            className="icon-btn-delete"
-                                                            title="Delete Allocation"
-                                                            onClick={() => handleDelete(alc.id, alc.allocationId)}
-                                                            style={{
-                                                                padding: '6px',
-                                                                background: '#fef2f2',
-                                                                color: '#ef4444',
-                                                                border: 'none',
-                                                                borderRadius: 8,
-                                                                cursor: 'pointer'
-                                                            }}
-                                                        >
-                                                            <i className="bi bi-trash"></i>
-                                                        </button>
-                                                    </>
-                                                )}
-                                            </div>
-                                        </td>
-                                    </tr>
+                                                            {label}
+                                                        </span>
+                                                    );
+                                                })()}
+                                            </td>
+                                            <td>
+                                                <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
+                                                    <button
+                                                        className="icon-btn-view"
+                                                        title="View Details"
+                                                        onClick={(e) => {
+                                                            lastEyeBtnRef.current = e.currentTarget;
+                                                            setViewingAllocation(alc);
+                                                            setShowViewModal(true);
+                                                        }}
+                                                        style={{
+                                                            padding: '6px',
+                                                            background: '#f0f9ff',
+                                                            color: '#0369a1',
+                                                            border: 'none',
+                                                            borderRadius: 8,
+                                                            cursor: 'pointer'
+                                                        }}
+                                                    >
+                                                        <i className="bi bi-eye"></i>
+                                                    </button>
+                                                    {!alc.returnDate && (
+                                                        <>
+                                                            <button
+                                                                title="Process Return"
+                                                                onClick={() => {
+                                                                    setSelectedAllocation(alc);
+                                                                    setReturnData({
+                                                                        conditionAtReturn: '',
+                                                                        returnImage: '',
+                                                                        returnImageName: '',
+                                                                        damageNotes: '',
+                                                                        verifiedBy: `${employeeName || 'Admin'} (${employeeId || 'System'})`
+                                                                    });
+                                                                    setShowReturnModal(true);
+                                                                }}
+                                                                style={{
+                                                                    padding: '6px',
+                                                                    background: '#ecfeff',
+                                                                    color: '#0e7490',
+                                                                    border: 'none',
+                                                                    borderRadius: 8,
+                                                                    cursor: 'pointer'
+                                                                }}
+                                                            >
+                                                                <i className="bi bi-arrow-return-left"></i>
+                                                            </button>
+                                                            <button
+                                                                className="icon-btn-delete"
+                                                                title="Delete Allocation"
+                                                                onClick={() => handleDelete(alc.id, alc.allocationId)}
+                                                                style={{
+                                                                    padding: '6px',
+                                                                    background: '#fef2f2',
+                                                                    color: '#ef4444',
+                                                                    border: 'none',
+                                                                    borderRadius: 8,
+                                                                    cursor: 'pointer'
+                                                                }}
+                                                            >
+                                                                <i className="bi bi-trash"></i>
+                                                            </button>
+                                                        </>
+                                                    )}
+                                                </div>
+                                            </td>
+                                        </tr>
                                     );
                                 });
                             })()}
@@ -1309,19 +1455,24 @@ const AssetAllocation = ({ onAssetChange }) => {
                         setSelectedAssetDetails(null);
                     }
                 }}>
-                    <div className="ealm-modal" style={{ maxWidth: '900px' }}>
-                        <div className="ealm-modal-header">
-                            <h3>Create Asset Allocation</h3>
+                    <div className="ealm-modal" style={{ width: '640px', maxWidth: '95vw' }}>
+                        <div className="ealm-modal-header" style={{ padding: '16px 22px', borderBottom: '1px solid #e2e8f0', display: 'flex', justifyContent: 'space-between', alignItems: 'center', background: '#f8fafc' }}>
+                            <div>
+                                <h3 style={{ margin: 0, fontSize: '1.05rem', fontWeight: 700, color: '#0f172a' }}>Create Asset Allocation</h3>
+                                <p style={{ margin: '2px 0 0 0', fontSize: '0.78rem', color: '#64748b' }}>
+                                    Assign an available asset to an active employee
+                                </p>
+                            </div>
                             <button className="ealm-modal-close" onClick={() => {
                                 setShowModal(false);
                                 setNewAllocation({ asset: { id: '' }, employee: { employeeId: '' }, conditionAtIssue: '', accessoriesIssued: '', issuedImage: '', expectedReturnDate: '', dynamicValues: {} });
                                 setSelectedAssetDetails(null);
                             }}>&times;</button>
                         </div>
-                        <div className="ealm-modal-body">
-                            <div className="ealm-form-grid" style={{ gridTemplateColumns: 'repeat(2, 1fr)' }}>
+                        <div className="ealm-modal-body" style={{ padding: '20px 22px', overflowY: 'auto' }}>
+                            <div className="ealm-form-grid" style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: '16px', width: '100%', boxSizing: 'border-box' }}>
                                 {/* Row 1 */}
-                                <div className="ealm-form-group">
+                                <div className="ealm-form-group" style={{ display: 'flex', flexDirection: 'column', gap: '6px', minWidth: 0, width: '100%', boxSizing: 'border-box' }}>
                                     <label style={{ textTransform: 'none' }}>Asset to Issue <span style={{ color: '#ef4444' }}>*</span></label>
                                     <Select
                                         options={assets.map(a => {
@@ -1363,7 +1514,7 @@ const AssetAllocation = ({ onAssetChange }) => {
                                         maxMenuHeight={140}
                                     />
                                 </div>
-                                <div className="ealm-form-group">
+                                <div className="ealm-form-group" style={{ display: 'flex', flexDirection: 'column', gap: '6px', minWidth: 0, width: '100%', boxSizing: 'border-box' }}>
                                     <label style={{ textTransform: 'none' }}>Assign to Employee <span style={{ color: '#ef4444' }}>*</span></label>
                                     <Select
                                         options={employees.map(e => ({ value: e.employeeId, label: `${e.firstName} ${e.lastName} (${getDisplayEmployeeId(e.employeeId)})` }))}
@@ -1381,11 +1532,12 @@ const AssetAllocation = ({ onAssetChange }) => {
                                 </div>
 
                                 {/* Row 2 */}
-                                <div className="ealm-form-group">
+                                <div className="ealm-form-group" style={{ display: 'flex', flexDirection: 'column', gap: '6px', minWidth: 0, width: '100%', boxSizing: 'border-box' }}>
                                     <label style={{ textTransform: 'none' }}>Condition at Issue <span style={{ color: '#ef4444' }}>*</span></label>
                                     <select
                                         value={newAllocation.conditionAtIssue}
                                         onChange={(e) => setNewAllocation({ ...newAllocation, conditionAtIssue: e.target.value })}
+                                        style={{ width: '100%', height: '38px', borderRadius: '8px', padding: '0 12px', border: '1px solid #cbd5e1', fontSize: '0.84rem', color: '#1e293b', background: '#ffffff', boxSizing: 'border-box' }}
                                     >
                                         <option value="">Select Condition</option>
                                         <option value="New">New</option>
@@ -1395,7 +1547,7 @@ const AssetAllocation = ({ onAssetChange }) => {
                                         <option value="Damaged">Damaged</option>
                                     </select>
                                 </div>
-                                <div className="ealm-form-group">
+                                <div className="ealm-form-group" style={{ display: 'flex', flexDirection: 'column', gap: '6px', minWidth: 0, width: '100%', boxSizing: 'border-box' }}>
                                     <label style={{ textTransform: 'none' }}>Expected Return Date</label>
                                     <MaterialDatePicker
                                         value={newAllocation.expectedReturnDate ? new Date(newAllocation.expectedReturnDate) : null}
@@ -1415,145 +1567,46 @@ const AssetAllocation = ({ onAssetChange }) => {
                                 </div>
 
                                 {/* Row 3 */}
-                                <div className="ealm-form-group full-width">
+                                <div className="ealm-form-group full-width" style={{ display: 'flex', flexDirection: 'column', gap: '6px', minWidth: 0, width: '100%', boxSizing: 'border-box' }}>
                                     <label style={{ textTransform: 'none' }}>Accessories Issued</label>
                                     <input
                                         type="text"
                                         placeholder="e.g. Charger, Mouse, Bag"
                                         value={newAllocation.accessoriesIssued}
                                         onChange={(e) => setNewAllocation({ ...newAllocation, accessoriesIssued: e.target.value })}
+                                        style={{ width: '100%', height: '38px', borderRadius: '8px', padding: '0 12px', border: '1px solid #cbd5e1', fontSize: '0.84rem', color: '#1e293b', background: '#ffffff', boxSizing: 'border-box' }}
                                     />
-                                </div>
-
-                                {/* Row 4: Image Upload */}
-                                <div className="ealm-form-group full-width">
-                                    <label style={{ textTransform: 'none' }}>Issued Condition (Visual Evidence)</label>
-                                    <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
-                                        {!newAllocation.issuedImage ? (
-                                            <div
-                                                onClick={() => document.getElementById('issued-image-upload').click()}
-                                                style={{ border: '1.5px dashed #cbd5e1', borderRadius: '8px', padding: '12px', height: '60px', textAlign: 'center', cursor: 'pointer', background: '#f8fafc', transition: 'all 0.2s ease', display: 'flex', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: '12px' }}
-                                                onMouseOver={(e) => { e.currentTarget.style.borderColor = 'var(--color-cta)'; e.currentTarget.style.background = '#f0fdfa'; }}
-                                                onMouseOut={(e) => { e.currentTarget.style.borderColor = '#cbd5e1'; e.currentTarget.style.background = '#f8fafc'; }}
-                                            >
-                                                <i className="bi bi-cloud-upload" style={{ fontSize: '1.2rem', color: '#64748b' }}></i>
-                                                <div style={{ display: 'flex', flexDirection: 'column', textAlign: 'left' }}>
-                                                    <span style={{ fontSize: '0.8rem', fontWeight: '600', color: '#334155', lineHeight: '1.2' }}>Click to Upload Condition Image</span>
-                                                    <span style={{ fontSize: '0.7rem', color: '#94a3b8' }}>Supports PNG, JPG (Max 5MB)</span>
-                                                </div>
-                                                <input
-                                                    id="issued-image-upload" type="file" hidden accept="image/*"
-                                                    onChange={(e) => {
-                                                        const file = e.target.files[0];
-                                                        if (file) {
-                                                            const reader = new FileReader();
-                                                            reader.onloadend = () => { setNewAllocation({ ...newAllocation, issuedImage: reader.result, issuedImageName: file.name }); };
-                                                            reader.readAsDataURL(file);
-                                                        }
-                                                    }}
-                                                />
-                                            </div>
-                                        ) : (
-                                            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '8px 16px', height: '60px', background: '#ffffff', border: '1px solid #e2e8f0', borderRadius: '8px' }}>
-                                                <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-                                                    <div style={{ width: '40px', height: '40px', background: '#f8fafc', borderRadius: '8px', overflow: 'hidden', border: '1px solid #f1f5f9' }}>
-                                                        <img src={newAllocation.issuedImage} alt="Issued" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
-                                                    </div>
-                                                    <div style={{ display: 'flex', flexDirection: 'column' }}>
-                                                        <span style={{ fontSize: '0.8rem', fontWeight: '600', color: '#10b981' }}>Condition Image Attached</span>
-                                                        <span style={{ fontSize: '0.7rem', color: '#94a3b8', maxWidth: '180px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{newAllocation.issuedImageName}</span>
-                                                    </div>
-                                                </div>
-                                                <button type="button" onClick={() => setNewAllocation({ ...newAllocation, issuedImage: '', issuedImageName: '' })} style={{ background: '#fef2f2', border: 'none', color: '#ef4444', cursor: 'pointer', padding: '8px', borderRadius: '8px', display: 'flex', alignItems: 'center', transition: 'all 0.2s' }} onMouseOver={(e) => e.currentTarget.style.background = '#fee2e2'} onMouseOut={(e) => e.currentTarget.style.background = '#fef2f2'}><i className="bi bi-trash3-fill" style={{ fontSize: '0.9rem' }}></i></button>
-                                            </div>
-                                        )}
-                                    </div>
                                 </div>
                             </div>
                         </div>
                         <div className="ealm-modal-footer">
-                            <button className="ealm-btn ealm-btn-outline" onClick={() => setShowModal(false)}>Cancel</button>
-                            <button className="ealm-btn ealm-btn-primary" onClick={handleSave}>Confirm Allocation</button>
+                            <button className="ealm-btn ealm-btn-outline" style={{ borderRadius: '8px' }} onClick={() => setShowModal(false)} disabled={isSubmitting}>Cancel</button>
+                            <button className="ealm-btn ealm-btn-primary" style={{ borderRadius: '8px' }} onClick={handleSave} disabled={isSubmitting}>
+                                {isSubmitting ? 'Allocating...' : 'Confirm Allocation'}
+                            </button>
                         </div>
                     </div>
                 </div>
             )}
             {
                 showReturnModal && (
-                    <div className="modal-overlay" style={{
-                        position: 'fixed',
-                        top: 0,
-                        left: 0,
-                        right: 0,
-                        bottom: 0,
-                        backgroundColor: 'rgba(15, 23, 42, 0.6)',
-                        backdropFilter: 'blur(10px)',
-                        zIndex: 1000,
-                        padding: '20px',
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'center'
-                    }}>
-                        <div className="modal-content" style={{
-                            maxWidth: '440px',
-                            width: '100%',
-                            maxHeight: '90vh',
-                            background: '#F5F7FP',
-                            borderRadius: '8px',
-                            boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.2)',
-                            border: '1px solid #cbd5e1',
-                            overflow: 'hidden',
-                            position: 'relative',
-                            display: 'flex',
-                            flexDirection: 'column',
-                            animation: 'modalFadeIn 0.3s ease-out'
-                        }}>
-                            {/* Compact Header */}
-                            <div style={{
-                                padding: '24px',
-                                display: 'flex',
-                                justifyContent: 'space-between',
-                                alignItems: 'center',
-                                flexShrink: 0,
-                                background: '#629AF1'
-                            }}>
+                    <div className="ealm-modal-overlay" onClick={(e) => { if (e.target === e.currentTarget) setShowReturnModal(false); }}>
+                        <div className="ealm-modal" style={{ width: '560px', maxWidth: '95vw' }}>
+                            {/* Drawer Header */}
+                            <div className="ealm-modal-header">
                                 <div>
-                                    <h2 style={{ fontSize: '30px', margin: 0, color: '#ffffff', fontWeight: 'normal', display: 'flex', alignItems: 'center', gap: '8px' }}>
+                                    <h3 style={{ fontSize: '1.05rem', fontWeight: 700, margin: 0, color: '#0f172a' }}>
                                         Return Asset
-                                    </h2>
-                                    <p style={{ fontSize: '15px', color: 'rgba(255, 255, 255, 0.9)', margin: '4px 0 0 0' }}>Update inventory status</p>
+                                    </h3>
+                                    <div style={{ fontSize: '0.78rem', color: '#64748b', marginTop: '2px' }}>
+                                        Update inventory status and asset condition
+                                    </div>
                                 </div>
-                                <button onClick={() => setShowReturnModal(false)} style={{
-                                    background: 'rgba(255, 255, 255, 0.2)',
-                                    border: '1px solid rgba(255, 255, 255, 0.3)',
-                                    width: '28px',
-                                    height: '28px',
-                                    borderRadius: '8px',
-                                    fontSize: '15px',
-                                    cursor: 'pointer',
-                                    color: '#ffffff',
-                                    display: 'flex',
-                                    alignItems: 'center',
-                                    justifyContent: 'center',
-                                    fontWeight: 'normal'
-                                }}
-                                    onMouseOver={(e) => { e.currentTarget.style.background = 'rgba(255, 255, 255, 0.3)'; }}
-                                    onMouseOut={(e) => { e.currentTarget.style.background = 'rgba(255, 255, 255, 0.2)'; }}
-                                >&times;</button>
+                                <button className="ealm-modal-close" onClick={() => setShowReturnModal(false)}>&times;</button>
                             </div>
 
-                            {/* Professional Scrollable Body */}
-                            <div style={{
-                                padding: '24px',
-                                overflowY: 'auto',
-                                flex: 1,
-                                scrollbarWidth: 'thin'
-                            }}>
-                                <style>{`
-                                .modal-content div::-webkit-scrollbar { width: 4px; }
-                                .modal-content div::-webkit-scrollbar-track { background: transparent; }
-                                .modal-content div::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 10px; }
-                            `}</style>
+                            {/* Scrollable Body */}
+                            <div className="ealm-modal-body">
 
                                 {/* Minimal Asset Identifiers */}
                                 <div style={{
@@ -1703,45 +1756,16 @@ const AssetAllocation = ({ onAssetChange }) => {
                                     </div>
                                 </div>
 
-                                {/* Compact Action Footer */}
-                                <div style={{ display: 'flex', gap: '12px', marginTop: '32px' }}>
-                                    <button className="btn-primary" style={{
-                                        flex: 1,
-                                        height: '42px',
-                                        background: '#00B3A4',
-                                        border: 'none',
-                                        borderRadius: '8px',
-                                        fontWeight: 'normal',
-                                        fontSize: '15px',
-                                        color: 'white',
-                                        cursor: 'pointer',
-                                        transition: 'all 0.2s'
-                                    }}
-                                        onMouseOver={(e) => e.currentTarget.style.background = '#009d90'}
-                                        onMouseOut={(e) => e.currentTarget.style.background = '#00B3A4'}
-                                        onClick={handleReturn}
-                                    >
-                                        Complete Return
-                                    </button>
-                                    <button className="btn-secondary" style={{
-                                        padding: '0 20px',
-                                        height: '42px',
-                                        borderRadius: '8px',
-                                        border: '1px solid #00B3A4',
-                                        fontWeight: 'normal',
-                                        fontSize: '15px',
-                                        background: 'white',
-                                        color: '#00B3A4',
-                                        cursor: 'pointer',
-                                        transition: 'all 0.2s'
-                                    }}
-                                        onMouseOver={(e) => { e.currentTarget.style.background = '#f0fdfa'; }}
-                                        onMouseOut={(e) => { e.currentTarget.style.background = 'white'; }}
-                                        onClick={() => setShowReturnModal(false)}
-                                    >
-                                        Cancel
-                                    </button>
-                                </div>
+                            </div>
+
+                            {/* Drawer Footer */}
+                            <div className="ealm-modal-footer">
+                                <button className="ealm-btn ealm-btn-outline" onClick={() => setShowReturnModal(false)}>
+                                    Cancel
+                                </button>
+                                <button className="ealm-btn ealm-btn-primary" onClick={handleReturn}>
+                                    Complete Return
+                                </button>
                             </div>
                         </div>
                     </div>
@@ -1749,367 +1773,376 @@ const AssetAllocation = ({ onAssetChange }) => {
             }
 
             {
-                showViewModal && (
-                    <div className="modal-overlay" style={{
-                        position: 'fixed', top: 0, left: 0, right: 0, bottom: 0,
-                        backgroundColor: 'rgba(15, 23, 42, 0.4)', backdropFilter: 'blur(8px)',
-                        display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000, padding: '20px'
-                    }} onClick={() => setShowViewModal(false)}>
-                        <div className="modal-content" style={{
-                            backgroundColor: '#F5F7FA', width: '90%', maxWidth: '1000px', borderRadius: '8px',
-                            overflow: 'hidden', boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.2)', maxHeight: '95vh', display: 'flex', flexDirection: 'column',
-                            border: 'none', padding: 0
-                        }} onClick={(e) => e.stopPropagation()}>
-                            {/* Modal Header */}
-                            <div style={{
-                                padding: '20px 32px', background: '#629AF1',
-                                borderBottom: 'none', display: 'flex', justifyContent: 'space-between', alignItems: 'center',
-                                position: 'relative', overflow: 'hidden', borderRadius: '8px 8px 0 0'
-                            }}>
-                                <div>
-                                    <h2 style={{ fontSize: '30px', fontWeight: 'normal', color: 'white', margin: 0, letterSpacing: '-0.02em' }}>Allocation Details</h2>
+                showViewModal && (() => {
+                    const dv = viewingAllocation?.asset?.dynamicValues || {};
+                    const getDV = (key) => {
+                        const k = Object.keys(dv).find(k2 => k2.toLowerCase().trim() === key.toLowerCase().trim());
+                        return k ? dv[k] : null;
+                    };
+                    const formatDisplayDate = (raw) => {
+                        if (!raw) return '-';
+                        const str = String(raw).split('T')[0];
+                        if (/^\d{4}-\d{2}-\d{2}$/.test(str)) {
+                            const [y, m, d] = str.split('-');
+                            return `${d}-${m}-${y}`;
+                        }
+                        const d = new Date(raw);
+                        if (Number.isNaN(d.getTime())) return String(raw);
+                        return `${String(d.getDate()).padStart(2, '0')}-${String(d.getMonth() + 1).padStart(2, '0')}-${d.getFullYear()}`;
+                    };
 
-                                </div>
-                                <button onClick={() => setShowViewModal(false)} style={{ position: 'absolute', top: '50%', right: '24px', transform: 'translateY(-50%)', background: 'rgba(255,255,255,0.2)', border: 'none', fontSize: '1.25rem', cursor: 'pointer', color: 'white', width: '40px', height: '40px', borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', transition: 'all 0.2s', backdropFilter: 'blur(10px)' }}>&times;</button>
-                            </div>
+                    const modelName = getAssetDisplayName(viewingAllocation?.asset, dv);
+                    const serial = viewingAllocation?.asset?.serialNumber || getDV('Serial Number') || getDV('Serial No') || '-';
+                    const catName = viewingAllocation?.asset?.category?.name || getDV('Category') || getDV('Asset Category') || '-';
+                    const subCatName = viewingAllocation?.asset?.subCategory?.name || getDV('Sub-category') || getDV('Sub Category') || getDV('Subcategory') || '-';
+                    const loc = viewingAllocation?.asset?.location || getDV('Location') || getDV('Asset Location') || '-';
+                    const ownership = viewingAllocation?.asset?.ownershipModel || getDV('Ownership') || getDV('Ownership Model') || '-';
+                    const config = getDV('Configurations') || getDV('Configuration') || getDV('Config') || viewingAllocation?.asset?.configuration || '-';
 
-                            <div style={{ padding: '32px', overflowY: 'auto', background: '#F5F7FA' }} className="modal-body-scroll">
-                                {/* Information Grid */}
-                                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '24px' }}>
+                    const isRet = !!viewingAllocation?.returnDate;
+                    const isAck = !isRet && (viewingAllocation?.acknowledgementStatus === 'ACKNOWLEDGED' || !!viewingAllocation?.acknowledgementTimestamp);
+                    const statusLabel = isRet ? 'Returned' : isAck ? 'Acknowledged' : 'Pending ack';
 
-                                    {/* 1. Master Record Details */}
-                                    <div style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
-                                        <div style={{ background: 'white', borderRadius: '8px', padding: '24px', boxShadow: '0 4px 20px rgba(0,0,0,0.08)', border: '1px solid #e2e8f0' }}>
-                                            <div style={{ display: 'flex', alignItems: 'center', gap: '16px', marginBottom: '20px' }}>
-                                                <div>
-                                                    <h6 style={{ margin: 0, fontSize: '15px', fontWeight: '700', color: '#1e293b' }}>Asset Details (Master Record)</h6>
-                                                    <p style={{ margin: '4px 0 0 0', fontSize: '15px', color: '#64748b' }}>Core asset specifications</p>
-                                                </div>
-                                            </div>
-                                            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '16px' }}>
-                                                {(() => {
-                                                    const dv = viewingAllocation?.asset?.dynamicValues || {};
-                                                    const getDV = (key) => {
-                                                        const k = Object.keys(dv).find(k2 => k2.toLowerCase().trim() === key.toLowerCase().trim());
-                                                        return k ? dv[k] : null;
-                                                    };
-                                                    const modelName = getAssetDisplayName(viewingAllocation?.asset, dv);
-                                                    const serial = viewingAllocation?.asset?.serialNumber || getDV('Serial Number') || getDV('Serial No') || '-';
-                                                    const catName = viewingAllocation?.asset?.category?.name || getDV('Category') || getDV('Asset Category') || '-';
-                                                    const subCatName = viewingAllocation?.asset?.subCategory?.name || getDV('Sub-category') || getDV('Sub Category') || getDV('Subcategory') || '-';
-                                                    const loc = viewingAllocation?.asset?.location || getDV('Location') || '-';
-                                                    const ownership = viewingAllocation?.asset?.ownershipModel || getDV('Ownership') || getDV('Ownership Model') || '-';
-                                                    const config = getDV('Configurations') || getDV('Configuration') || getDV('Config') || viewingAllocation?.asset?.configuration || '-';
+                    const fullName = [viewingAllocation?.employee?.firstName, viewingAllocation?.employee?.lastName].filter(Boolean).join(' ') || '-';
+                    const ackText = viewingAllocation?.acknowledgementTimestamp
+                        ? `Acknowledged (${formatDisplayDate(viewingAllocation.acknowledgementTimestamp)})`
+                        : (viewingAllocation?.acknowledgementStatus === 'ACKNOWLEDGED' ? 'Acknowledged' : 'Pending');
 
-                                                    return (
-                                                        <>
-                                                            <div style={{ background: '#f8fafc', padding: '16px', borderRadius: '8px', border: '1px solid #e2e8f0' }}>
-                                                                <div style={{ fontSize: '13px', color: '#64748b', fontWeight: '600', marginBottom: '6px' }}>Asset Model</div>
-                                                                <div style={{ fontSize: '15px', color: '#1e293b', fontWeight: '700' }}>{modelName}</div>
-                                                            </div>
-                                                            <div style={{ background: '#f8fafc', padding: '16px', borderRadius: '8px', border: '1px solid #e2e8f0' }}>
-                                                                <div style={{ fontSize: '13px', color: '#64748b', fontWeight: '600', marginBottom: '6px' }}>Serial Number</div>
-                                                                <div style={{ fontSize: '15px', color: '#1e293b', fontWeight: '600' }}>{serial}</div>
-                                                            </div>
-                                                            <div style={{ background: '#f8fafc', padding: '16px', borderRadius: '8px', border: '1px solid #e2e8f0' }}>
-                                                                <div style={{ fontSize: '13px', color: '#64748b', fontWeight: '600', marginBottom: '6px' }}>Category</div>
-                                                                <div style={{ fontSize: '15px', color: '#1e293b', fontWeight: '600' }}>{catName}</div>
-                                                            </div>
-                                                            <div style={{ background: '#f8fafc', padding: '16px', borderRadius: '8px', border: '1px solid #e2e8f0' }}>
-                                                                <div style={{ fontSize: '13px', color: '#64748b', fontWeight: '600', marginBottom: '6px' }}>Sub-Category</div>
-                                                                <div style={{ fontSize: '15px', color: '#1e293b', fontWeight: '600' }}>{subCatName}</div>
-                                                            </div>
-                                                            <div style={{ background: '#f8fafc', padding: '16px', borderRadius: '8px', border: '1px solid #e2e8f0' }}>
-                                                                <div style={{ fontSize: '13px', color: '#64748b', fontWeight: '600', marginBottom: '6px' }}>Location</div>
-                                                                <div style={{ fontSize: '15px', color: '#1e293b', fontWeight: '600' }}>{loc}</div>
-                                                            </div>
-                                                            <div style={{ background: '#f8fafc', padding: '16px', borderRadius: '8px', border: '1px solid #e2e8f0' }}>
-                                                                <div style={{ fontSize: '13px', color: '#64748b', fontWeight: '600', marginBottom: '6px' }}>Ownership</div>
-                                                                <div style={{ fontSize: '15px', color: '#1e293b', fontWeight: '600' }}>{ownership}</div>
-                                                            </div>
-                                                            <div style={{ background: '#f8fafc', padding: '16px', borderRadius: '8px', border: '1px solid #e2e8f0', gridColumn: 'span 2' }}>
-                                                                <div style={{ fontSize: '13px', color: '#64748b', fontWeight: '600', marginBottom: '6px' }}>Configuration</div>
-                                                                <div style={{ fontSize: '15px', color: '#1e293b', fontWeight: '600' }}>{config}</div>
-                                                            </div>
-                                                        </>
-                                                    );
-                                                })()}
+                    return (
+                        <div
+                            className="alloc-view-backdrop"
+                            onClick={(e) => { if (e.target === e.currentTarget) setShowViewModal(false); }}
+                        >
+                            <style>{`
+                                .alloc-view-backdrop {
+                                    position: fixed;
+                                    inset: 0;
+                                    width: 100vw;
+                                    height: 100vh;
+                                    height: 100dvh;
+                                    background: rgba(15, 23, 42, 0.45);
+                                    backdrop-filter: blur(2px);
+                                    z-index: 10000;
+                                }
+                                .alloc-view-drawer {
+                                    position: fixed;
+                                    top: 0;
+                                    right: 0;
+                                    width: 640px;
+                                    max-width: 100vw;
+                                    height: 100vh;
+                                    height: 100dvh;
+                                    background: #ffffff;
+                                    display: flex;
+                                    flex-direction: column;
+                                    box-shadow: -6px 0 28px rgba(15, 23, 42, 0.16);
+                                    animation: slideInRight 0.2s ease-out;
+                                    box-sizing: border-box;
+                                }
+                                .alloc-view-header {
+                                    background: #ffffff;
+                                    border-bottom: 1px solid #e2e8f0;
+                                    padding: 16px 22px;
+                                    display: flex;
+                                    justify-content: space-between;
+                                    align-items: center;
+                                    gap: 14px;
+                                    flex-shrink: 0;
+                                }
+                                .alloc-view-title-row {
+                                    display: flex;
+                                    align-items: center;
+                                    gap: 8px;
+                                    flex-wrap: wrap;
+                                }
+                                .alloc-view-title {
+                                    margin: 0;
+                                    font-size: 1.05rem;
+                                    font-weight: 700;
+                                    color: #0f172a;
+                                    line-height: 1.25;
+                                }
+                                .alloc-view-status {
+                                    padding: 3px 10px;
+                                    border-radius: 999px;
+                                    font-size: 11.5px;
+                                    font-weight: 600;
+                                    background: #DFF0EF;
+                                    color: #14606A;
+                                    line-height: 1.2;
+                                }
+                                .alloc-view-subtitle {
+                                    margin-top: 2px;
+                                    font-size: 0.78rem;
+                                    color: #64748b;
+                                    line-height: 1.35;
+                                }
+                                .alloc-view-close-x {
+                                    width: 32px;
+                                    height: 32px;
+                                    border-radius: 8px;
+                                    border: 1px solid #e2e8f0;
+                                    background: #f8fafc;
+                                    color: #475569;
+                                    font-size: 18px;
+                                    line-height: 1;
+                                    display: flex;
+                                    align-items: center;
+                                    justify-content: center;
+                                    cursor: pointer;
+                                    flex-shrink: 0;
+                                    padding: 0;
+                                }
+                                .alloc-view-close-x:hover {
+                                    background: #f1f5f9;
+                                    color: #0f172a;
+                                }
+                                .alloc-view-body {
+                                    flex: 1;
+                                    overflow-y: auto;
+                                    padding: 18px 22px;
+                                    background: #ffffff;
+                                    display: flex;
+                                    flex-direction: column;
+                                    gap: 14px;
+                                    box-sizing: border-box;
+                                }
+                                .alloc-view-card {
+                                    background: #ffffff;
+                                    border: 1px solid #e2e8f0;
+                                    border-radius: 8px;
+                                    padding: 16px 20px;
+                                    box-sizing: border-box;
+                                }
+                                .alloc-view-card-title {
+                                    margin: 0 0 12px 0;
+                                    padding-bottom: 8px;
+                                    border-bottom: 1px solid #f1f5f9;
+                                    font-size: 13.5px;
+                                    font-weight: 700;
+                                    color: #0f172a;
+                                    line-height: 1.3;
+                                }
+                                .alloc-view-grid {
+                                    display: grid;
+                                    grid-template-columns: repeat(2, minmax(0, 1fr));
+                                    gap: 12px 16px;
+                                }
+                                .alloc-view-field {
+                                    min-width: 0;
+                                    display: flex;
+                                    flex-direction: column;
+                                    gap: 2px;
+                                }
+                                .alloc-view-field-full {
+                                    grid-column: 1 / -1;
+                                }
+                                .alloc-view-label {
+                                    font-size: 11.5px;
+                                    font-weight: 600;
+                                    color: #64748b;
+                                    line-height: 1.3;
+                                }
+                                .alloc-view-value {
+                                    font-size: 13.5px;
+                                    font-weight: 600;
+                                    color: #0f172a;
+                                    line-height: 1.35;
+                                    overflow-wrap: anywhere;
+                                    word-break: break-word;
+                                }
+                                .alloc-view-accessories-empty {
+                                    font-size: 13.5px;
+                                    font-weight: 400;
+                                    color: #64748b;
+                                    line-height: 1.45;
+                                }
+                                .alloc-view-footer {
+                                    background: #ffffff;
+                                    border-top: 1px solid #e2e8f0;
+                                    padding: 14px 22px;
+                                    display: flex;
+                                    justify-content: flex-end;
+                                    flex-shrink: 0;
+                                }
+                                .alloc-view-close-btn {
+                                    padding: 8px 18px;
+                                    border-radius: 8px;
+                                    background: #14606A;
+                                    color: #ffffff;
+                                    font-size: 13px;
+                                    font-weight: 600;
+                                    border: none;
+                                    cursor: pointer;
+                                    line-height: 1.2;
+                                }
+                                .alloc-view-close-btn:hover {
+                                    opacity: 0.92;
+                                }
+                                .alloc-view-close-x:focus-visible,
+                                .alloc-view-close-btn:focus-visible {
+                                    outline: 2px solid #14606A;
+                                    outline-offset: 2px;
+                                }
+                                @media (max-width: 640px) {
+                                    .alloc-view-drawer {
+                                        width: 100vw;
+                                    }
+                                    .alloc-view-header,
+                                    .alloc-view-body,
+                                    .alloc-view-footer {
+                                        padding-left: 18px;
+                                        padding-right: 18px;
+                                    }
+                                    .alloc-view-grid {
+                                        grid-template-columns: 1fr;
+                                    }
+                                }
+                            `}</style>
 
-                                                {/* Additional Information (Dynamic Fields) */}
-                                                {viewingAllocation?.asset?.dynamicValues && Object.entries(viewingAllocation.asset.dynamicValues)
-                                                    .filter(([key]) => {
-                                                        const k = key.toLowerCase().trim();
-                                                        return !['asset tag', 'asset model name', 'model name', 'model', 'asset name', 'category', 'sub-category', 'sub category', 'subcategory', 'serial number', 'serial no', 'serial', 'asset status', 'status', 'condition', 'condition at stock', 'location', 'price', 'asset price', 'cost', 'assign to employee', 'assigned to', 'configurations', 'configuration', 'config'].includes(k);
-                                                    })
-                                                    .map(([key, value]) => {
-                                                        const displayKey = key
-                                                            .replace(/([A-Z])/g, ' $1')
-                                                            .replace(/_/g, ' ')
-                                                            .trim()
-                                                            .split(' ')
-                                                            .map(w => w.charAt(0).toUpperCase() + w.slice(1))
-                                                            .join(' ');
-
-                                                        return (
-                                                            <div key={key} style={{ background: '#f8fafc', padding: '16px', borderRadius: '8px', border: '1px solid #e2e8f0' }}>
-                                                                <div style={{ fontSize: '13px', color: '#64748b', fontWeight: '600', marginBottom: '6px' }}>{displayKey}</div>
-                                                                <div style={{ fontSize: '15px', color: '#1e293b', fontWeight: '600' }}>
-                                                                    {value && typeof value === 'string' && value.startsWith('data:') ? (
-                                                                        <div style={{ display: 'flex', gap: '8px' }}>
-                                                                            {value.startsWith('data:image') ? (
-                                                                                <button
-                                                                                    onClick={() => { setPreviewItem({ title: displayKey, image: value }); setShowPreviewModal(true); }}
-                                                                                    style={{ border: 'none', background: 'none', padding: 0, color: '#3b82f6', textDecoration: 'underline', fontSize: '15px', cursor: 'pointer', fontWeight: '600' }}
-                                                                                >
-                                                                                    Preview
-                                                                                </button>
-                                                                            ) : (
-                                                                                <a href={value} download={`file_${key}.dat`} style={{ color: '#10b981', fontSize: '15px', fontWeight: '600', textDecoration: 'none' }}>
-                                                                                    Download
-                                                                                </a>
-                                                                            )}
-                                                                        </div>
-                                                                    ) : formatDateToDDMMYYYY(value)}
-                                                                </div>
-                                                            </div>
-                                                        );
-                                                    })
-                                                }
-                                            </div>
+                            <div
+                                ref={viewDrawerRef}
+                                role="dialog"
+                                aria-modal="true"
+                                aria-labelledby="alloc-drawer-title"
+                                tabIndex={-1}
+                                className="alloc-view-drawer"
+                            >
+                                {/* Fixed Header */}
+                                <div className="alloc-view-header">
+                                    <div style={{ minWidth: 0 }}>
+                                        <div className="alloc-view-title-row">
+                                            <h3 id="alloc-drawer-title" className="alloc-view-title">
+                                                {viewingAllocation?.allocationId || 'Allocation Details'}
+                                            </h3>
+                                            <span className="alloc-view-status">{statusLabel}</span>
                                         </div>
+                                        <div className="alloc-view-subtitle">
+                                            {modelName} · {serial}
+                                        </div>
+                                    </div>
+                                    <button
+                                        type="button"
+                                        className="alloc-view-close-x"
+                                        aria-label="Close"
+                                        onClick={() => setShowViewModal(false)}
+                                    >
+                                        ×
+                                    </button>
+                                </div>
 
-                                        <div style={{ background: 'white', borderRadius: '8px', padding: '24px', boxShadow: '0 4px 20px rgba(0,0,0,0.08)', border: '1px solid #e2e8f0' }}>
-                                            <div style={{ display: 'flex', alignItems: 'center', gap: '16px', marginBottom: '20px' }}>
-                                                <div>
-                                                    <h6 style={{ margin: 0, fontSize: '15px', fontWeight: '700', color: '#1e293b' }}>Accessories & Specifics</h6>
-                                                    <p style={{ margin: '4px 0 0 0', fontSize: '15px', color: '#64748b' }}>Custom fields and specifications</p>
-                                                </div>
+                                {/* Scrollable Body */}
+                                <div className="alloc-view-body">
+                                    {/* 1. Asset details */}
+                                    <div className="alloc-view-card">
+                                        <h4 className="alloc-view-card-title">Asset details</h4>
+                                        <div className="alloc-view-grid">
+                                            <div className="alloc-view-field">
+                                                <span className="alloc-view-label">Asset model</span>
+                                                <span className="alloc-view-value">{modelName || '-'}</span>
                                             </div>
-                                            <div style={{ background: '#f8fafc', padding: '16px', borderRadius: '8px', border: '1px solid #e2e8f0', minHeight: '60px', display: 'flex', alignItems: 'center' }}>
-                                                <p style={{ margin: 0, color: '#1e293b', fontSize: '15px', fontWeight: '600', lineHeight: '1.5' }}>
-                                                    {viewingAllocation?.accessoriesIssued || 'No accessories were issued with this asset.'}
-                                                </p>
+                                            <div className="alloc-view-field">
+                                                <span className="alloc-view-label">Serial number</span>
+                                                <span className="alloc-view-value">{serial}</span>
+                                            </div>
+                                            <div className="alloc-view-field">
+                                                <span className="alloc-view-label">Category</span>
+                                                <span className="alloc-view-value">{catName}</span>
+                                            </div>
+                                            <div className="alloc-view-field">
+                                                <span className="alloc-view-label">Sub-category</span>
+                                                <span className="alloc-view-value">{subCatName}</span>
+                                            </div>
+                                            <div className="alloc-view-field">
+                                                <span className="alloc-view-label">Location</span>
+                                                <span className="alloc-view-value">{loc}</span>
+                                            </div>
+                                            <div className="alloc-view-field">
+                                                <span className="alloc-view-label">Ownership</span>
+                                                <span className="alloc-view-value">{ownership}</span>
+                                            </div>
+                                            <div className="alloc-view-field alloc-view-field-full">
+                                                <span className="alloc-view-label">Configuration</span>
+                                                <span className="alloc-view-value">{config}</span>
                                             </div>
                                         </div>
                                     </div>
 
-                                    {/* 2. Custodian & Timeline Details */}
-                                    <div style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
-                                        <div style={{ background: 'white', borderRadius: '8px', padding: '24px', boxShadow: '0 4px 20px rgba(0,0,0,0.08)', border: '1px solid #e2e8f0' }}>
-                                            <div style={{ display: 'flex', alignItems: 'center', gap: '16px', marginBottom: '20px' }}>
-                                                <div>
-                                                    <h6 style={{ margin: 0, fontSize: '15px', fontWeight: '700', color: '#1e293b' }}>Custodian Details</h6>
-                                                    <p style={{ margin: '4px 0 0 0', fontSize: '15px', color: '#64748b' }}>Current asset status and location</p>
-                                                </div>
+                                    {/* 2. Custodian details */}
+                                    <div className="alloc-view-card">
+                                        <h4 className="alloc-view-card-title">Custodian details</h4>
+                                        <div className="alloc-view-grid">
+                                            <div className="alloc-view-field">
+                                                <span className="alloc-view-label">Employee ID</span>
+                                                <span className="alloc-view-value">{getDisplayEmployeeId(viewingAllocation?.employee?.employeeId) || '-'}</span>
                                             </div>
-                                            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(1, 1fr)', gap: '16px' }}>
-                                                <div style={{ background: '#f8fafc', padding: '16px', borderRadius: '8px', border: '1px solid #e2e8f0' }}>
-                                                    <div style={{ fontSize: '15px', color: '#64748b', fontWeight: '600', marginBottom: '8px' }}>Employee ID</div>
-                                                    <div style={{ fontSize: '15px', color: '#1e293b', fontWeight: '600' }}>{getDisplayEmployeeId(viewingAllocation?.employee?.employeeId) || '-'}</div>
-                                                </div>
-                                                <div style={{ background: '#f8fafc', padding: '16px', borderRadius: '8px', border: '1px solid #e2e8f0' }}>
-                                                    <div style={{ fontSize: '15px', color: '#64748b', fontWeight: '600', marginBottom: '8px' }}>Full Name</div>
-                                                    <div style={{ fontSize: '15px', color: '#1e293b', fontWeight: '600' }}>{viewingAllocation?.employee?.firstName} {viewingAllocation?.employee?.lastName || '-'}</div>
-                                                </div>
-                                                <div style={{ background: '#f8fafc', padding: '16px', borderRadius: '8px', border: '1px solid #e2e8f0' }}>
-                                                    <div style={{ fontSize: '15px', color: '#64748b', fontWeight: '600', marginBottom: '8px' }}>E-mail</div>
-                                                    <div style={{ fontSize: '15px', color: '#1e293b', fontWeight: '600' }}>{viewingAllocation?.employee?.email || '-'}</div>
-                                                </div>
+                                            <div className="alloc-view-field">
+                                                <span className="alloc-view-label">Full name</span>
+                                                <span className="alloc-view-value">{fullName}</span>
                                             </div>
-                                        </div>
-
-                                        <div style={{ background: 'white', borderRadius: '8px', padding: '24px', boxShadow: '0 4px 20px rgba(0,0,0,0.08)', border: '1px solid #e2e8f0' }}>
-                                            <div style={{ display: 'flex', alignItems: 'center', gap: '16px', marginBottom: '20px' }}>
-                                                <div>
-                                                    <h6 style={{ margin: 0, fontSize: '15px', fontWeight: '700', color: '#1e293b' }}>Allocation Timeline</h6>
-                                                    <p style={{ margin: '4px 0 0 0', fontSize: '15px', color: '#64748b' }}>Asset lifecycle and ownership</p>
-                                                </div>
-                                            </div>
-                                            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(1, 1fr)', gap: '16px' }}>
-                                                <div style={{ background: '#f8fafc', padding: '16px', borderRadius: '8px', border: '1px solid #e2e8f0' }}>
-                                                    <div style={{ fontSize: '15px', color: '#64748b', fontWeight: '600', marginBottom: '8px' }}>Allocated Date</div>
-                                                    <div style={{ fontSize: '15px', color: '#1e293b', fontWeight: '600' }}>{(() => { const d = new Date(viewingAllocation?.allocationDate); return `${String(d.getDate()).padStart(2, '0')}-${String(d.getMonth() + 1).padStart(2, '0')}-${d.getFullYear()}`; })()}</div>
-                                                </div>
-                                                <div style={{ background: '#f8fafc', padding: '16px', borderRadius: '8px', border: '1px solid #e2e8f0' }}>
-                                                    <div style={{ fontSize: '15px', color: '#64748b', fontWeight: '600', marginBottom: '8px' }}>Expected Return</div>
-                                                    <div style={{ fontSize: '15px', color: '#1e293b', fontWeight: '600' }}>{viewingAllocation?.expectedReturnDate ? (() => { const d = new Date(viewingAllocation.expectedReturnDate); return `${String(d.getDate()).padStart(2, '0')}-${String(d.getMonth() + 1).padStart(2, '0')}-${d.getFullYear()}`; })() : '-'}</div>
-                                                </div>
-                                                <div style={{ background: '#f8fafc', padding: '16px', borderRadius: '8px', border: '1px solid #e2e8f0' }}>
-                                                    <div style={{ fontSize: '15px', color: '#64748b', fontWeight: '600', marginBottom: '8px' }}>Actual Return Date</div>
-                                                    <div style={{ fontSize: '15px', color: '#1e293b', fontWeight: '600' }}>
-                                                        {viewingAllocation?.returnDate ? (() => { const d = new Date(viewingAllocation.returnDate); return `${String(d.getDate()).padStart(2, '0')}-${String(d.getMonth() + 1).padStart(2, '0')}-${d.getFullYear()}`; })() : 'Currently Assigned'}
-                                                    </div>
-                                                </div>
-                                                <div style={{ background: '#f8fafc', padding: '16px', borderRadius: '8px', border: '1px solid #e2e8f0' }}>
-                                                    <div style={{ fontSize: '15px', color: '#64748b', fontWeight: '600', marginBottom: '8px' }}>Issuance Condition</div>
-                                                    <div style={{ fontSize: '15px', color: '#1e293b', fontWeight: '600' }}>{viewingAllocation?.conditionAtIssue || '-'}</div>
-                                                </div>
-                                                {viewingAllocation?.conditionAtReturn && (
-                                                    <div style={{ background: '#f8fafc', padding: '16px', borderRadius: '8px', border: '1px solid #e2e8f0' }}>
-                                                        <div style={{ fontSize: '15px', color: '#64748b', fontWeight: '600', marginBottom: '8px' }}>Return Condition</div>
-                                                        <div style={{ fontSize: '15px', color: '#10b981', fontWeight: '600' }}>{viewingAllocation.conditionAtReturn}</div>
-                                                    </div>
-                                                )}
+                                            <div className="alloc-view-field alloc-view-field-full">
+                                                <span className="alloc-view-label">E-mail</span>
+                                                <span className="alloc-view-value">{viewingAllocation?.employee?.email || '-'}</span>
                                             </div>
                                         </div>
                                     </div>
-                                </div>
 
-                                {/* Verification Summary (if returned) */}
-                                {viewingAllocation?.verifiedBy && (
-                                    <div style={{ marginTop: '24px', padding: '16px 24px', background: '#e6f4ea', borderRadius: '8px', border: '1px solid #c2e7cd', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                                        <div>
-                                            <span style={{ color: '#137333', fontSize: '15px', fontWeight: '700' }}>Verified Return By</span>
-                                            <div style={{ fontWeight: '700', color: '#137333', fontSize: '15px', display: 'flex', alignItems: 'center', gap: '8px', marginTop: '4px' }}>
-                                                {viewingAllocation.verifiedBy}
+                                    {/* 3. Allocation timeline */}
+                                    <div className="alloc-view-card">
+                                        <h4 className="alloc-view-card-title">Allocation timeline</h4>
+                                        <div className="alloc-view-grid">
+                                            <div className="alloc-view-field">
+                                                <span className="alloc-view-label">Allocated date</span>
+                                                <span className="alloc-view-value">{formatDisplayDate(viewingAllocation?.allocationDate)}</span>
+                                            </div>
+                                            <div className="alloc-view-field">
+                                                <span className="alloc-view-label">Expected return</span>
+                                                <span className="alloc-view-value">{formatDisplayDate(viewingAllocation?.expectedReturnDate)}</span>
+                                            </div>
+                                            <div className="alloc-view-field">
+                                                <span className="alloc-view-label">Actual return</span>
+                                                <span className="alloc-view-value">
+                                                    {viewingAllocation?.returnDate ? formatDisplayDate(viewingAllocation.returnDate) : 'Currently assigned'}
+                                                </span>
+                                            </div>
+                                            <div className="alloc-view-field">
+                                                <span className="alloc-view-label">Issuance condition</span>
+                                                <span className="alloc-view-value">{viewingAllocation?.conditionAtIssue || '-'}</span>
+                                            </div>
+                                            <div className="alloc-view-field alloc-view-field-full">
+                                                <span className="alloc-view-label">Acknowledgement</span>
+                                                <span className="alloc-view-value">{ackText}</span>
                                             </div>
                                         </div>
-                                        {viewingAllocation?.damageNotes && (
-                                            <div style={{ textAlign: 'right', maxWidth: '50%' }}>
-                                                <span style={{ color: '#137333', fontSize: '15px', fontWeight: '700' }}>Remarks</span>
-                                                <div style={{ fontSize: '15px', color: '#137333', marginTop: '4px' }}>{viewingAllocation.damageNotes}</div>
+                                    </div>
+
+                                    {/* 4. Accessories issued */}
+                                    <div className="alloc-view-card">
+                                        <h4 className="alloc-view-card-title">Accessories issued</h4>
+                                        {viewingAllocation?.accessoriesIssued ? (
+                                            <div className="alloc-view-value">{viewingAllocation.accessoriesIssued}</div>
+                                        ) : (
+                                            <div className="alloc-view-accessories-empty">
+                                                No accessories were issued with this asset.
                                             </div>
                                         )}
                                     </div>
-                                )}
+                                </div>
 
-                                {/* Visual Evidence Card */}
-                                <div style={{ background: 'white', borderRadius: '8px', padding: '24px', marginTop: '24px', boxShadow: '0 4px 20px rgba(0,0,0,0.08)', border: '1px solid #e2e8f0' }}>
-                                    <div style={{ display: 'flex', alignItems: 'center', gap: '16px', marginBottom: '20px' }}>
-                                        <div>
-                                            <h6 style={{ margin: 0, fontSize: '15px', fontWeight: '700', color: '#1e293b' }}>Visual Evidence</h6>
-                                            <p style={{ margin: '4px 0 0 0', fontSize: '15px', color: '#64748b' }}>Condition verification media</p>
-                                        </div>
-                                    </div>
-
-                                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '24px' }}>
-                                        {/* Issued Image Compact Card */}
-                                        <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', background: '#f8fafc', padding: '20px', borderRadius: '8px', border: '1px solid #e2e8f0' }}>
-                                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                                                <span style={{ fontSize: '15px', fontWeight: '700', color: '#1e293b' }}>Issued Condition</span>
-                                                {!viewingAllocation?.issuedImage && (
-                                                    <span style={{ fontSize: '15px', color: '#94a3b8', background: '#e2e8f0', padding: '2px 8px', borderRadius: '4px' }}>Not Uploaded</span>
-                                                )}
-                                            </div>
-
-                                            {viewingAllocation?.issuedImage ? (
-                                                <>
-                                                    <div style={{
-                                                        width: '100%',
-                                                        height: '140px',
-                                                        borderRadius: '8px',
-                                                        overflow: 'hidden',
-                                                        border: '1px solid #e2e8f0',
-                                                        background: '#ffffff',
-                                                        position: 'relative',
-                                                        marginBottom: '4px'
-                                                    }}>
-                                                        <img
-                                                            src={getImageSrc(viewingAllocation.issuedImage)}
-                                                            alt="Issued Condition"
-                                                            style={{ width: '100%', height: '100%', objectFit: 'cover' }}
-                                                        />
-                                                    </div>
-                                                    <div style={{ display: 'flex', gap: '10px' }}>
-                                                        <button
-                                                            onClick={() => { setPreviewItem({ title: 'Issued Condition Image', image: getImageSrc(viewingAllocation.issuedImage) }); setShowPreviewModal(true); }}
-                                                            style={{ flex: 1, padding: '10px', background: 'white', border: '1px solid #e2e8f0', borderRadius: '8px', fontSize: '15px', fontWeight: '700', cursor: 'pointer', color: '#3b82f6', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px', transition: 'all 0.2s' }}
-                                                        >
-                                                            Preview
-                                                        </button>
-                                                        <a
-                                                            href={getImageSrc(viewingAllocation.issuedImage)}
-                                                            download={`issued_${viewingAllocation.asset?.assetTag || 'asset'}.png`}
-                                                            style={{ flex: 1, padding: '10px', background: 'white', border: '1px solid #e2e8f0', borderRadius: '8px', fontSize: '15px', fontWeight: '700', cursor: 'pointer', color: '#10b981', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px', textDecoration: 'none', transition: 'all 0.2s' }}
-                                                        >
-                                                            Download
-                                                        </a>
-                                                    </div>
-                                                </>
-                                            ) : (
-                                                <div style={{ padding: '24px', border: '1px dashed #e2e8f0', borderRadius: '8px', textAlign: 'center', fontSize: '15px', color: '#94a3b8', background: '#ffffff' }}>
-                                                    No visual record captured
-                                                </div>
-                                            )}
-                                        </div>
-
-                                        {/* Returned Image Compact Card */}
-                                        <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', background: '#f8fafc', padding: '20px', borderRadius: '8px', border: '1px solid #e2e8f0' }}>
-                                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                                                <span style={{ fontSize: '15px', fontWeight: '700', color: '#1e293b' }}>Returned Condition</span>
-                                                {!viewingAllocation?.returnImage && (
-                                                    <span style={{ fontSize: '15px', color: '#94a3b8', background: '#e2e8f0', padding: '2px 8px', borderRadius: '4px' }}>Pending</span>
-                                                )}
-                                            </div>
-
-                                            {viewingAllocation?.returnImage ? (
-                                                <>
-                                                    <div style={{
-                                                        width: '100%',
-                                                        height: '140px',
-                                                        borderRadius: '8px',
-                                                        overflow: 'hidden',
-                                                        border: '1px solid #e2e8f0',
-                                                        background: '#ffffff',
-                                                        position: 'relative',
-                                                        marginBottom: '4px'
-                                                    }}>
-                                                        <img
-                                                            src={getImageSrc(viewingAllocation.returnImage)}
-                                                            alt="Returned Condition"
-                                                            style={{ width: '100%', height: '100%', objectFit: 'cover' }}
-                                                        />
-                                                    </div>
-                                                    <div style={{ display: 'flex', gap: '10px' }}>
-                                                        <button
-                                                            onClick={() => { setPreviewItem({ title: 'Return Condition Image', image: getImageSrc(viewingAllocation.returnImage) }); setShowPreviewModal(true); }}
-                                                            style={{ flex: 1, padding: '10px', background: 'white', border: '1px solid #e2e8f0', borderRadius: '8px', fontSize: '15px', fontWeight: '700', cursor: 'pointer', color: '#3b82f6', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px', transition: 'all 0.2s' }}
-                                                        >
-                                                            Preview
-                                                        </button>
-                                                        <a
-                                                            href={getImageSrc(viewingAllocation.returnImage)}
-                                                            download={`return_${viewingAllocation.asset?.assetTag || 'asset'}.png`}
-                                                            style={{ flex: 1, padding: '10px', background: 'white', border: '1px solid #e2e8f0', borderRadius: '8px', fontSize: '15px', fontWeight: '700', cursor: 'pointer', color: '#10b981', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '6px', textDecoration: 'none', transition: 'all 0.2s' }}
-                                                        >
-                                                            Download
-                                                        </a>
-                                                    </div>
-                                                </>
-                                            ) : (
-                                                <div style={{ padding: '24px', border: '1px dashed #e2e8f0', borderRadius: '8px', textAlign: 'center', fontSize: '15px', color: '#94a3b8', background: '#ffffff' }}>
-                                                    {viewingAllocation?.returnDate ? 'No image captured' : 'Awaiting return'}
-                                                </div>
-                                            )}
-                                        </div>
-                                    </div>
+                                {/* Fixed Footer */}
+                                <div className="alloc-view-footer">
+                                    <button
+                                        type="button"
+                                        className="alloc-view-close-btn"
+                                        onClick={() => setShowViewModal(false)}
+                                    >
+                                        Close details
+                                    </button>
                                 </div>
                             </div>
-
-                            {/* Modal Footer */}
-                            <div style={{ padding: '24px 32px', borderTop: '1px solid #e2e8f0', background: '#F5F7FA', display: 'flex', justifyContent: 'flex-end', borderRadius: '0 0 8px 8px' }}>
-                                <button
-                                    onClick={() => setShowViewModal(false)}
-                                    style={{
-                                        padding: '12px 32px',
-                                        borderRadius: 8,
-                                        background: '#00B3A4',
-                                        border: 'none',
-                                        color: 'white',
-                                        fontWeight: '700',
-                                        cursor: 'pointer',
-                                        transition: 'all 0.2s',
-                                        boxShadow: '0 4px 12px rgba(0, 179, 164, 0.2)'
-                                    }}
-                                    onMouseOver={(e) => e.target.style.background = '#008F83'}
-                                    onMouseOut={(e) => e.target.style.background = '#00B3A4'}
-                                >
-                                    Close Details
-                                </button>
-                            </div>
                         </div>
-                    </div>
-                )
+                    );
+                })()
             }
 
             {/* Sub-modal for Image Preview */}
