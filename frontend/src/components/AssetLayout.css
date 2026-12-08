@@ -57,6 +57,7 @@ html, body, #root {
   z-index: 100;
   box-shadow: 2px 0 8px rgba(0, 0, 0, 0.02);
   overflow: visible;
+  transition: width 0.2s ease;
 }
 
 /* Compact Brand Header */
@@ -523,6 +524,7 @@ html, body, #root {
   min-width: 0;
   overflow: hidden;
   background: var(--bg-main);
+  transition: margin-left 0.2s ease;
 }
 
 /* Page Body - Compact single view container */
@@ -642,4 +644,96 @@ html, body, #root {
 .asset-table-container > div:last-child {
   flex-shrink: 0 !important;
   margin-top: auto !important;
+}
+
+/* Sidebar Toggle Button & Collapsed State */
+.asset-sidebar-brand {
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.asset-sidebar-toggle-btn {
+  width: 24px;
+  height: 24px;
+  border-radius: 6px;
+  border: none;
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: 16px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.15s ease, background 0.15s ease, color 0.15s ease;
+}
+
+.asset-sidebar-brand:hover .asset-sidebar-toggle-btn {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.asset-app-container.sidebar-collapsed .asset-sidebar-toggle-btn {
+  display: none;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.asset-app-container.sidebar-collapsed .asset-sidebar-brand:hover .asset-sidebar-toggle-btn {
+  display: flex;
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.asset-sidebar-toggle-btn:hover {
+  background: var(--primary-tint);
+  color: var(--primary);
+}
+
+.asset-app-container.sidebar-collapsed {
+  --sidebar-width: 68px;
+}
+
+.asset-app-container.sidebar-collapsed .asset-sidebar-brand {
+  padding: 0 12px;
+  justify-content: center;
+}
+
+.asset-app-container.sidebar-collapsed .asset-brand-link {
+  display: flex;
+  width: 28px;
+  height: 28px;
+  overflow: hidden;
+  justify-content: flex-start;
+  align-items: center;
+}
+
+.asset-app-container.sidebar-collapsed .asset-sidebar-logo-img {
+  height: 28px;
+  max-width: none;
+  width: auto;
+}
+
+.asset-app-container.sidebar-collapsed .asset-sidebar-brand:hover .asset-brand-link {
+  display: none;
+}
+
+.asset-app-container.sidebar-collapsed .asset-section-header,
+.asset-app-container.sidebar-collapsed .asset-nav-label,
+.asset-app-container.sidebar-collapsed .asset-sidebar-sublist,
+.asset-app-container.sidebar-collapsed .asset-user-compact-info,
+.asset-app-container.sidebar-collapsed .asset-logout-btn {
+  display: none;
+}
+
+.asset-app-container.sidebar-collapsed .asset-nav-item {
+  justify-content: center;
+  padding: 10px;
+}
+
+.asset-app-container.sidebar-collapsed .asset-user-compact {
+  justify-content: center;
+  padding: 6px;
 }

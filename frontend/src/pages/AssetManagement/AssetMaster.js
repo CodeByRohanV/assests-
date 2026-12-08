@@ -663,6 +663,11 @@ const AssetMaster = ({ onAssetChange, viewContext }) => {
             cursor: 'pointer'
         }),
 
+        menuPortal: (base) => ({
+            ...base,
+            zIndex: 99999
+        }),
+
         menu: (provided) => ({
             ...provided,
             zIndex: 99999,
@@ -728,6 +733,11 @@ const AssetMaster = ({ onAssetChange, viewContext }) => {
         const totalHeight = maxItems * itemHeight;
         return {
             ...customSelectStyles,
+            menuPortal: (base) => ({
+                ...base,
+                zIndex: 99999
+            }),
+
             menu: (provided) => ({
                 ...customSelectStyles.menu(provided),
                 maxHeight: `${totalHeight}px`
@@ -813,7 +823,7 @@ const AssetMaster = ({ onAssetChange, viewContext }) => {
             return 'UNDER_REPAIR';
         }
         if (effUpper.includes('ALLOCAT') || effUpper.includes('ASSIGN') || effUpper === 'IN_USE'
-                || effUpper === 'INUSE' || life.includes('ALLOCAT') || !!a?.assignedToEmployee) {
+            || effUpper === 'INUSE' || life.includes('ALLOCAT') || !!a?.assignedToEmployee) {
             return 'ALLOCATED';
         }
         if (effUpper.includes('DAMAG')) return 'DAMAGED';
@@ -2788,6 +2798,7 @@ const AssetMaster = ({ onAssetChange, viewContext }) => {
                                                                         {viewContext !== 'TEAM' && (() => {
                                                                             const s = String(asset.lifecycleState || asset.dynamicValues?.['Status'] || asset.dynamicValues?.['Asset Status'] || asset.status || 'IN_INVENTORY').toUpperCase().replace(/[^A-Z_]/g, '');
                                                                             const isDisposed = isRetiredOrDisposedAsset(asset) || s.includes('DISPOSED');
+                                                                            const isAllocated = s === 'ALLOCATED' || Boolean(asset.assignedToEmployee);
                                                                             const isAvailable = s === 'INSTOCK' || s === 'AVAILABLE' || s === 'IN_STOCK' || (!asset.assignedToEmployee && s !== 'ALLOCATED' && !isDisposed && !s.includes('MAINTENANCE'));
                                                                             return (
                                                                                 <>
@@ -2801,7 +2812,7 @@ const AssetMaster = ({ onAssetChange, viewContext }) => {
                                                                                             <i className="bi bi-person-plus me-2 text-success"></i> Allocate Asset
                                                                                         </Dropdown.Item>
                                                                                     )}
-                                                                                    {!isDisposed && (
+                                                                                    {!isDisposed && !isAllocated && (
                                                                                         <Dropdown.Item onClick={() => {
                                                                                             setAssetToDispose(asset);
                                                                                             setDisposeForm({
@@ -2816,9 +2827,11 @@ const AssetMaster = ({ onAssetChange, viewContext }) => {
                                                                                             <i className="bi bi-trash3 me-2 text-warning"></i> Dispose Asset
                                                                                         </Dropdown.Item>
                                                                                     )}
-                                                                                    <Dropdown.Item onClick={() => handleDelete(asset.id, asset.assetModelName || asset.name || asset.id)} className="text-danger">
-                                                                                        <i className="bi bi-trash me-2"></i> Delete Asset
-                                                                                    </Dropdown.Item>
+                                                                                    {!isAllocated && (
+                                                                                        <Dropdown.Item onClick={() => handleDelete(asset.id, asset.assetModelName || asset.name || asset.id)} className="text-danger">
+                                                                                            <i className="bi bi-trash me-2"></i> Delete Asset
+                                                                                        </Dropdown.Item>
+                                                                                    )}
                                                                                 </>
                                                                             );
                                                                         })()}
@@ -3350,6 +3363,8 @@ const AssetMaster = ({ onAssetChange, viewContext }) => {
                                                     isSearchable
                                                     isClearable
                                                     menuPortalTarget={document.body}
+                                                    menuPlacement="auto"
+                                                    menuShouldScrollIntoView={false}
                                                     className="react-select-container"
                                                     classNamePrefix="react-select"
                                                 />
@@ -3420,6 +3435,8 @@ const AssetMaster = ({ onAssetChange, viewContext }) => {
                                                     isClearable
                                                     disabled={!newAsset.category?.id}
                                                     menuPortalTarget={document.body}
+                                                    menuPlacement="auto"
+                                                    menuShouldScrollIntoView={false}
                                                     className="react-select-container"
                                                     classNamePrefix="react-select"
                                                     formatCreateLabel={(inputValue) => `+ Create "${inputValue}"`}
@@ -3447,6 +3464,8 @@ const AssetMaster = ({ onAssetChange, viewContext }) => {
                                                     isSearchable
                                                     isClearable
                                                     menuPortalTarget={document.body}
+                                                    menuPlacement="auto"
+                                                    menuShouldScrollIntoView={false}
                                                     className="react-select-container"
                                                     classNamePrefix="react-select"
                                                 />
@@ -3470,6 +3489,8 @@ const AssetMaster = ({ onAssetChange, viewContext }) => {
                                                     isSearchable
                                                     isClearable
                                                     menuPortalTarget={document.body}
+                                                    menuPlacement="auto"
+                                                    menuShouldScrollIntoView={false}
                                                     className="react-select-container"
                                                     classNamePrefix="react-select"
                                                 />
@@ -3502,6 +3523,8 @@ const AssetMaster = ({ onAssetChange, viewContext }) => {
                                                     isSearchable
                                                     isClearable
                                                     menuPortalTarget={document.body}
+                                                    menuPlacement="auto"
+                                                    menuShouldScrollIntoView={false}
                                                     className="react-select-container"
                                                     classNamePrefix="react-select"
                                                 />
@@ -3638,7 +3661,7 @@ const AssetMaster = ({ onAssetChange, viewContext }) => {
                                     if (name === 'Warranty / Expiry Date') {
                                         return (
                                             <div className="ealm-form-group" key={name} style={{ width: '100%', minWidth: 0, boxSizing: 'border-box' }}>
-                                                <label style={{ fontSize: '0.78rem', fontWeight: 600, color: '#475569', marginBottom: '3px', textTransform: 'none' }}>Warranty / Expiry Date</label>
+                                                <label style={{ fontSize: '0.78rem', fontWeight: 600, color: '#475569', marginBottom: '3px', textTransform: 'none' }}>Warranty End Date</label>
                                                 <input
                                                     type="date"
                                                     className="form-control"
@@ -3681,6 +3704,8 @@ const AssetMaster = ({ onAssetChange, viewContext }) => {
                                                     isSearchable
                                                     isClearable
                                                     menuPortalTarget={document.body}
+                                                    menuPlacement="auto"
+                                                    menuShouldScrollIntoView={false}
                                                     className="react-select-container"
                                                     classNamePrefix="react-select"
                                                 />
@@ -3705,6 +3730,8 @@ const AssetMaster = ({ onAssetChange, viewContext }) => {
                                                     styles={getCustomSelectStyles(10)}
                                                     isSearchable
                                                     menuPortalTarget={document.body}
+                                                    menuPlacement="auto"
+                                                    menuShouldScrollIntoView={false}
                                                     className="react-select-container"
                                                     classNamePrefix="react-select"
                                                 />
@@ -4088,7 +4115,7 @@ const AssetMaster = ({ onAssetChange, viewContext }) => {
                             {/* 1. Core Asset Information */}
                             <div style={{ background: '#f8fafc', padding: '16px', borderRadius: '8px', border: '1px solid #e2e8f0' }}>
                                 <div style={{ fontSize: '0.9rem', fontWeight: 700, color: '#1e293b', marginBottom: '12px', display: 'flex', alignItems: 'center', gap: '8px' }}>
-                                    <i className="bi bi-cpu" style={{ color: 'var(--color-cta)' }}></i> Asset details
+                                    Asset details
                                 </div>
                                 <div className="ealm-form-grid" style={{ gridTemplateColumns: 'repeat(3, 1fr)', gap: '12px' }}>
                                     <div className="ealm-form-group">

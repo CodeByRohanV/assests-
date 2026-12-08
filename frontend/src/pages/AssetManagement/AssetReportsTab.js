@@ -40,6 +40,38 @@ const AssetReportsTab = () => {
         }
     };
 
+    const handleExportDeleted = async () => {
+        if (!token) return;
+        const loadingKey = 'deleted_csv';
+        setLoadingExports(prev => ({ ...prev, [loadingKey]: true }));
+        try {
+            const res = await api.get('/assets/deleted', { headers: { Authorization: `Bearer ${token}` } });
+            const list = Array.isArray(res.data) ? res.data : [];
+            if (list.length === 0) {
+                showToast("No deleted assets to export", 'warning');
+                return;
+            }
+            const rows = list.map(asset => {
+                const dv = asset.dynamicValues || {};
+                return {
+                    'Asset Model': asset.assetModelName || dv['Asset Model Name'] || dv['Model Name'] || asset.name || '-',
+                    'Category': asset.category?.name || dv['Category'] || '-',
+                    'Serial Number': asset.serialNumber || dv['Serial Number'] || '-',
+                    'Location': asset.location || dv['Location'] || '-',
+                    'Status': asset.status || dv['Status'] || dv['Asset Status'] || '-',
+                    'Price': asset.price ?? dv['Price'] ?? ''
+                };
+            });
+            downloadCSV('deleted_assets_report', rows);
+            showToast("Deleted assets report exported successfully", 'success');
+        } catch (error) {
+            console.error("Error exporting deleted assets", error);
+            showToast("Failed to export deleted assets", 'error');
+        } finally {
+            setLoadingExports(prev => ({ ...prev, [loadingKey]: false }));
+        }
+    };
+
     const downloadCSV = (filename, rows) => {
         if (!rows || !rows.length) {
             showToast("No data to export", 'warning');
@@ -166,6 +198,14 @@ const AssetReportsTab = () => {
             icon: 'bi-clock-history',
             iconColor: '#8b5cf6',
             description: 'Historical log of all asset assignments and returns by employees.'
+        },
+        {
+            key: 'deleted',
+            title: 'Deleted Assets',
+            icon: 'bi-trash',
+            iconColor: '#dc2626',
+            description: 'Audit report of all soft-deleted assets removed from active inventory.',
+            isDeletedExport: true
         }
     ];
 
@@ -228,6 +268,15 @@ const AssetReportsTab = () => {
                                                     disabled={isGenerating}
                                                 >
                                                     {isGenerating ? '⏳ Generating...' : <><i className="bi bi-download me-1"></i> Export CSV</>}
+                                                </button>
+                                            ) : report.isDeletedExport ? (
+                                                <button 
+                                                    className="ealm-btn ealm-btn-outline" 
+                                                    style={{ padding: '6px 14px', fontSize: '0.85rem' }} 
+                                                    onClick={handleExportDeleted} 
+                                                    disabled={loadingExports['deleted_csv']}
+                                                >
+                                                    {loadingExports['deleted_csv'] ? '⏳ Generating...' : <><i className="bi bi-download me-1"></i> Export CSV</>}
                                                 </button>
                                             ) : (
                                                 <button 

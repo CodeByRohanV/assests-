@@ -110,6 +110,13 @@ public class AssetMasterController {
         return ResponseEntity.ok(assets != null ? assets : java.util.Collections.emptyList());
     }
 
+    @GetMapping("/deleted")
+    public ResponseEntity<List<AssetMaster>> getDeletedAssets() {
+        String tenantId = (String) servletRequest.getAttribute("X-Tenant-ID");
+        List<AssetMaster> assets = assetMasterService.getDeletedAssets(tenantId);
+        return ResponseEntity.ok(assets != null ? assets : java.util.Collections.emptyList());
+    }
+
     @GetMapping("/employee/{employeeId}")
     public ResponseEntity<?> getAssetsByEmployeeId(@PathVariable String employeeId) {
         ResponseEntity<?> authError = teamSecurityHelper.authorizeEmployeeAssetsAccess(

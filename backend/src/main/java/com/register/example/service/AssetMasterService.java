@@ -203,6 +203,14 @@ public class AssetMasterService {
     }
 
     @Transactional(readOnly = true)
+    public List<AssetMaster> getDeletedAssets(String tenantId) {
+        if (tenantId == null || tenantId.isBlank()) {
+            return java.util.Collections.emptyList();
+        }
+        return assetMasterRepository.findByActiveFalseAndTenantId(tenantId);
+    }
+
+    @Transactional(readOnly = true)
     public List<AssetMaster> getAssetsForUserContext(String userId, String context, boolean isManager,
             boolean isITAdmin, String tenantId) {
         List<AssetMaster> result;

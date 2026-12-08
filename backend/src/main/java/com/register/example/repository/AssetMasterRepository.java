@@ -112,6 +112,8 @@ public interface AssetMasterRepository extends JpaRepository<AssetMaster, Long>,
                      "WHERE a.active = true AND a.tenantId = :tenantId ORDER BY a.createdAt DESC")
        List<AssetMaster> findByActiveTrueAndTenantId(@Param("tenantId") String tenantId);
 
+    List<AssetMaster> findByActiveFalseAndTenantId(@Param("tenantId") String tenantId);
+
        @Query("SELECT DISTINCT a FROM AssetMaster a " +
                      "LEFT JOIN FETCH a.dynamicValues " +
                      "LEFT JOIN FETCH a.category " +
@@ -173,21 +175,25 @@ public interface AssetMasterRepository extends JpaRepository<AssetMaster, Long>,
        Optional<AssetMaster> findTopByTenantIdOrderByIdDesc(String tenantId);
 
        @Query("SELECT " +
-              "COALESCE(SUM(CASE WHEN a.warrantyEndDate < :today THEN 1L ELSE 0L END), 0L), " +
-              "COALESCE(SUM(CASE WHEN a.warrantyEndDate >= :today AND a.warrantyEndDate <= :plus30 THEN 1L ELSE 0L END), 0L), " +
-              "COALESCE(SUM(CASE WHEN a.warrantyEndDate >= :plus31 AND a.warrantyEndDate <= :plus60 THEN 1L ELSE 0L END), 0L), " +
-              "COALESCE(SUM(CASE WHEN a.warrantyEndDate >= :plus61 AND a.warrantyEndDate <= :plus90 THEN 1L ELSE 0L END), 0L), " +
-              "COALESCE(SUM(CASE WHEN a.warrantyEndDate IS NULL THEN 1L ELSE 0L END), 0L) " +
-              "FROM AssetMaster a " +
-              "WHERE a.active = true AND a.tenantId = :tenantId " +
-              "AND (a.lifecycleState IS NULL OR a.lifecycleState NOT IN (com.register.example.entity.AssetLifecycleState.DISPOSED, com.register.example.entity.AssetLifecycleState.ARCHIVED)) " +
-              "AND (a.status IS NULL OR UPPER(a.status) NOT IN ('DISPOSED', 'RETIRED', 'ARCHIVED'))")
+                     "COALESCE(SUM(CASE WHEN a.warrantyEndDate < :today THEN 1L ELSE 0L END), 0L), " +
+                     "COALESCE(SUM(CASE WHEN a.warrantyEndDate >= :today AND a.warrantyEndDate <= :plus30 THEN 1L ELSE 0L END), 0L), "
+                     +
+                     "COALESCE(SUM(CASE WHEN a.warrantyEndDate >= :plus31 AND a.warrantyEndDate <= :plus60 THEN 1L ELSE 0L END), 0L), "
+                     +
+                     "COALESCE(SUM(CASE WHEN a.warrantyEndDate >= :plus61 AND a.warrantyEndDate <= :plus90 THEN 1L ELSE 0L END), 0L), "
+                     +
+                     "COALESCE(SUM(CASE WHEN a.warrantyEndDate IS NULL THEN 1L ELSE 0L END), 0L) " +
+                     "FROM AssetMaster a " +
+                     "WHERE a.active = true AND a.tenantId = :tenantId " +
+                     "AND (a.lifecycleState IS NULL OR a.lifecycleState NOT IN (com.register.example.entity.AssetLifecycleState.DISPOSED, com.register.example.entity.AssetLifecycleState.ARCHIVED)) "
+                     +
+                     "AND (a.status IS NULL OR UPPER(a.status) NOT IN ('DISPOSED', 'RETIRED', 'ARCHIVED'))")
        List<Object[]> aggregateWarrantyCountsByTenantId(
-              @Param("tenantId") String tenantId,
-              @Param("today") java.time.LocalDate today,
-              @Param("plus30") java.time.LocalDate plus30,
-              @Param("plus31") java.time.LocalDate plus31,
-              @Param("plus60") java.time.LocalDate plus60,
-              @Param("plus61") java.time.LocalDate plus61,
-              @Param("plus90") java.time.LocalDate plus90);
+                     @Param("tenantId") String tenantId,
+                     @Param("today") java.time.LocalDate today,
+                     @Param("plus30") java.time.LocalDate plus30,
+                     @Param("plus31") java.time.LocalDate plus31,
+                     @Param("plus60") java.time.LocalDate plus60,
+                     @Param("plus61") java.time.LocalDate plus61,
+                     @Param("plus90") java.time.LocalDate plus90);
 }
