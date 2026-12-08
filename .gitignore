@@ -39,6 +39,7 @@ target/
 # ── Database & Container Data ──
 mysql_data/
 asset_db_data/
+backend/exports/
 
 # ── Logs & Temporary Files ──
 *.log

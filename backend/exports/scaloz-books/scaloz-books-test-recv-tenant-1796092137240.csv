@@ -1,4 +1,0 @@
-event_id,tenant_id,event_type,document_type,document_number,idempotency_key,exported_at,payload_json
-2,"test-recv-tenant-1796092137240","GOODS_RECEIPT","GRN","GRN-2026-0001","GRN_1",2026-12-01T07:58:57.280375600,"{""grnNumber"":""GRN-2026-0001"",""deliveryNote"":""DN-998877"",""receiptDate"":""2026-12-01"",""poNumber"":""PO-2026-0001""}"
-3,"test-recv-tenant-1796092137240","SUPPLIER_INVOICE","INVOICE","INV-DELL-5544","INV_1",2026-12-01T07:58:57.302583,"{""totalAmount"":233640.00,""matchStatus"":""MATCHED"",""invoiceNumber"":""INV-DELL-5544"",""poNumber"":""PO-2026-0001""}"
-4,"test-recv-tenant-1796092137240","ASSET_CAPITALISATION","CAPITALISATION","PO-2026-0001","CAP_43_1796092137348",2026-12-01T07:58:57.356267500,"{""assetsCreatedCount"":2,""lineId"":43,""assetIds"":[""AST-0001"",""AST-0002""],""poNumber"":""PO-2026-0001""}"
