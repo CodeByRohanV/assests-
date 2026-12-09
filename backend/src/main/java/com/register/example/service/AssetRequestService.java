@@ -330,7 +330,7 @@ public class AssetRequestService {
                     newEmp.setPassword("Welcome@123");
                     newEmp.setDepartment(req.getDepartment() != null ? req.getDepartment() : "General");
                     newEmp.setActive("yes");
-                    newEmp.setTenantId(req.getTenantId() != null ? req.getTenantId() : "rohan-local-dev");
+                    newEmp.setTenantId(req.getTenantId());
                     return employeeRepository.save(newEmp);
                 });
 
@@ -450,10 +450,7 @@ public class AssetRequestService {
 
     public List<AssetRequest> getMyRequests(String employeeId, String tenantId) {
         if (tenantId != null && !tenantId.isBlank()) {
-            List<AssetRequest> list = requestRepository.findByEmployeeIdAndTenantIdOrderByRequestedDateDesc(employeeId, tenantId);
-            if (!list.isEmpty()) return list;
-            List<AssetRequest> devList = requestRepository.findByEmployeeIdAndTenantIdOrderByRequestedDateDesc(employeeId, "rohan-local-dev");
-            if (!devList.isEmpty()) return devList;
+            return requestRepository.findByEmployeeIdAndTenantIdOrderByRequestedDateDesc(employeeId, tenantId);
         }
         return requestRepository.findByEmployeeIdOrderByRequestedDateDesc(employeeId);
     }
@@ -501,18 +498,9 @@ public class AssetRequestService {
     public List<AssetRequest> getAllRequests(String tenantId, String status) {
         if (tenantId != null && !tenantId.isBlank()) {
             if (status != null && !status.isBlank() && !"ALL".equalsIgnoreCase(status)) {
-                List<AssetRequest> filtered = requestRepository.findByStatusAndTenantIdOrderByRequestedDateDesc(status, tenantId);
-                if (!filtered.isEmpty()) return filtered;
-                return requestRepository.findByStatusAndTenantIdOrderByRequestedDateDesc(status, "rohan-local-dev");
+                return requestRepository.findByStatusAndTenantIdOrderByRequestedDateDesc(status, tenantId);
             }
-            List<AssetRequest> list = requestRepository.findAllByTenantIdOrderByRequestedDateDesc(tenantId);
-            if (!list.isEmpty()) {
-                return list;
-            }
-            List<AssetRequest> devList = requestRepository.findAllByTenantIdOrderByRequestedDateDesc("rohan-local-dev");
-            if (!devList.isEmpty()) {
-                return devList;
-            }
+            return requestRepository.findAllByTenantIdOrderByRequestedDateDesc(tenantId);
         }
         return requestRepository.findAllByOrderByRequestedDateDesc();
     }

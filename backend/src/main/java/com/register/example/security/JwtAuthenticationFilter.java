@@ -100,7 +100,7 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
             }
             String headerTenant = resolveHeaderTenant(request);
             if (headerTenant == null) {
-                headerTenant = isV2Api ? "rohan-local-dev" : "scaloz";
+                headerTenant = "scaloz";
             }
             request.setAttribute("X-Tenant-ID", headerTenant);
             request.setAttribute("tenant", headerTenant);
@@ -137,7 +137,7 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
             }
             String headerTenant = resolveHeaderTenant(request);
             if (headerTenant == null) {
-                headerTenant = isV2Api ? "rohan-local-dev" : "scaloz";
+                headerTenant = "scaloz";
             }
             request.setAttribute("X-Tenant-ID", headerTenant);
             request.setAttribute("tenant", headerTenant);
@@ -236,6 +236,21 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
             Boolean isSubAdmin = tokenProvider.extractBooleanClaim(token, "isSubAdmin");
             if (isSubAdmin != null) {
                 request.setAttribute("X-Is-Sub-Admin", isSubAdmin);
+            }
+
+            String jwtFirstName = tokenProvider.extractStringClaim(token, "firstName");
+            String jwtLastName = tokenProvider.extractStringClaim(token, "lastName");
+            String jwtName = tokenProvider.extractStringClaim(token, "name");
+            if (jwtName == null || jwtName.isBlank()) {
+                jwtName = tokenProvider.extractStringClaim(token, "fullName");
+            }
+            String resolvedJwtName = ((jwtFirstName != null ? jwtFirstName.trim() : "") + " "
+                    + (jwtLastName != null ? jwtLastName.trim() : "")).trim();
+            if (resolvedJwtName.isEmpty() && jwtName != null && !jwtName.isBlank()) {
+                resolvedJwtName = jwtName.trim();
+            }
+            if (!resolvedJwtName.isEmpty()) {
+                request.setAttribute("X-JWT-Employee-Name", resolvedJwtName);
             }
 
             String springRole = (role != null && !role.startsWith("ROLE_")) ? "ROLE_" + role.toUpperCase()

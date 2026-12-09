@@ -215,7 +215,7 @@ const buildOrderedVisibleColumns = (templateCols = []) => {
 
     // 4. Warranty / Expiry & Actions pinned to the end
     if (!result.some(c => c.toLowerCase().includes('warranty'))) {
-        result.push('Warranty / Expiry');
+        result.push('Warranty End Date');
     }
     if (!result.includes('Actions')) {
         result.push('Actions');
@@ -1515,7 +1515,7 @@ const AssetMaster = ({ onAssetChange, viewContext }) => {
         }
 
         if (newAsset.purchaseDate && newAsset.warrantyEndDate && newAsset.warrantyEndDate < newAsset.purchaseDate) {
-            showToast("Warranty / Expiry Date must be on or after Purchase Date");
+            showToast("Warranty End Date must be on or after Purchase Date");
             return;
         }
 
@@ -2978,7 +2978,7 @@ const AssetMaster = ({ onAssetChange, viewContext }) => {
                                                 }
 
                                                 // 9.5 Warranty / Expiry
-                                                if (col === 'Warranty / Expiry' || colKey === 'WARRANTY_END_DATE') {
+                                                if (col === 'Warranty End Date' || col === 'Warranty / Expiry' || colKey === 'WARRANTY_END_DATE') {
                                                     const rawW = asset.warrantyEndDate || getDV('Warranty End Date') || '';
                                                     let formattedW = '-';
                                                     if (rawW && /^\d{4}-\d{2}-\d{2}/.test(String(rawW))) {
@@ -4179,7 +4179,7 @@ const AssetMaster = ({ onAssetChange, viewContext }) => {
                                 return (
                                     <div style={{ background: '#f8fafc', padding: '16px', borderRadius: '8px', border: '1px solid #e2e8f0' }}>
                                         <div style={{ fontSize: '0.9rem', fontWeight: 700, color: '#1e293b', marginBottom: '12px', display: 'flex', alignItems: 'center', gap: '8px' }}>
-                                            <i className="bi bi-person-badge" style={{ color: 'var(--color-cta)' }}></i> Assignment details
+                                            Assignment details
                                         </div>
                                         <div className="ealm-form-grid" style={{ gridTemplateColumns: 'repeat(3, 1fr)', gap: '12px' }}>
                                             <div className="ealm-form-group">
@@ -4208,7 +4208,7 @@ const AssetMaster = ({ onAssetChange, viewContext }) => {
                             {/* 3. Configurations & Technical Specs */}
                             <div style={{ background: '#f8fafc', padding: '16px', borderRadius: '8px', border: '1px solid #e2e8f0' }}>
                                 <div style={{ fontSize: '0.9rem', fontWeight: 700, color: '#1e293b', marginBottom: '12px', display: 'flex', alignItems: 'center', gap: '8px' }}>
-                                    <i className="bi bi-gear-wide-connected" style={{ color: 'var(--color-cta)' }}></i> Configurations & specifications
+                                    Configurations & specifications
                                 </div>
                                 <div className="ealm-form-grid" style={{ gridTemplateColumns: 'repeat(2, 1fr)', gap: '12px' }}>
                                     <div className="ealm-form-group" style={{ gridColumn: 'span 2' }}>
@@ -4231,7 +4231,7 @@ const AssetMaster = ({ onAssetChange, viewContext }) => {
                             {/* 4. Financial & Procurement Details */}
                             <div style={{ background: '#f8fafc', padding: '16px', borderRadius: '8px', border: '1px solid #e2e8f0' }}>
                                 <div style={{ fontSize: '0.9rem', fontWeight: 700, color: '#1e293b', marginBottom: '12px', display: 'flex', alignItems: 'center', gap: '8px' }}>
-                                    <i className="bi bi-cash-stack" style={{ color: 'var(--color-cta)' }}></i> Financial & procurement details
+                                    Financial & procurement details
                                 </div>
                                 <div className="ealm-form-grid" style={{ gridTemplateColumns: 'repeat(3, 1fr)', gap: '12px' }}>
                                     <div className="ealm-form-group">
@@ -4283,7 +4283,7 @@ const AssetMaster = ({ onAssetChange, viewContext }) => {
                             {/* 5. Location & Inventory Metadata */}
                             <div style={{ background: '#f8fafc', padding: '16px', borderRadius: '8px', border: '1px solid #e2e8f0' }}>
                                 <div style={{ fontSize: '0.9rem', fontWeight: 700, color: '#1e293b', marginBottom: '12px', display: 'flex', alignItems: 'center', gap: '8px' }}>
-                                    <i className="bi bi-geo-alt" style={{ color: 'var(--color-cta)' }}></i> Location & metadata
+                                    Location & metadata
                                 </div>
                                 <div className="ealm-form-grid" style={{ gridTemplateColumns: 'repeat(4, 1fr)', gap: '12px' }}>
                                     <div className="ealm-form-group">
@@ -4317,7 +4317,7 @@ const AssetMaster = ({ onAssetChange, viewContext }) => {
                             {(String(selectedAsset.lifecycleState || selectedAsset.status || '').toUpperCase().includes('DISPOSED') || selectedAsset.disposalMethod || selectedAsset.disposedAt) && (
                                 <div style={{ background: '#fef2f2', padding: '16px', borderRadius: '8px', border: '1px solid #fecaca', marginTop: '16px' }}>
                                     <div style={{ fontSize: '0.9rem', fontWeight: 700, color: '#991b1b', marginBottom: '12px', display: 'flex', alignItems: 'center', gap: '8px' }}>
-                                        <i className="bi bi-trash3" style={{ color: '#dc2626' }}></i> Disposal Information
+                                        Disposal Information
                                     </div>
                                     <div className="ealm-form-grid" style={{ gridTemplateColumns: 'repeat(4, 1fr)', gap: '12px' }}>
                                         <div className="ealm-form-group">

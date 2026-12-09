@@ -42,16 +42,28 @@ public class AssetAllocationController {
     private final AssetAllocationRepository allocationRepository;
     private final AuditService auditService;
     private final com.register.example.service.EmployeeService employeeService;
+    private final com.register.example.service.AssetAcceptanceService acceptanceService;
 
     public AssetAllocationController(
             AssetAllocationService allocationService,
             AssetAllocationRepository allocationRepository,
             AuditService auditService,
             com.register.example.service.EmployeeService employeeService) {
+        this(allocationService, allocationRepository, auditService, employeeService, null);
+    }
+
+    @org.springframework.beans.factory.annotation.Autowired
+    public AssetAllocationController(
+            AssetAllocationService allocationService,
+            AssetAllocationRepository allocationRepository,
+            AuditService auditService,
+            com.register.example.service.EmployeeService employeeService,
+            com.register.example.service.AssetAcceptanceService acceptanceService) {
         this.allocationService = allocationService;
         this.allocationRepository = allocationRepository;
         this.auditService = auditService;
         this.employeeService = employeeService;
+        this.acceptanceService = acceptanceService;
     }
 
     @GetMapping
@@ -367,17 +379,52 @@ public class AssetAllocationController {
     }
 
     @PutMapping("/{assetId}/acknowledge")
-    public ResponseEntity<?> acknowledgeAllocation(@PathVariable Long assetId) {
+    public ResponseEntity<?> acknowledgeAllocation(
+            @PathVariable Long assetId,
+            @RequestBody(required = false) Map<String, Object> body,
+            HttpServletRequest request) {
         try {
-            AssetAllocation allocation = allocationService.acknowledgeAllocation(assetId);
+            AssetAllocation allocation = allocationService.acknowledgeAllocation(assetId, body, request);
             Map<String, Object> resp = new HashMap<>();
             resp.put("id", allocation.getId());
             resp.put("acknowledgementStatus", allocation.getAcknowledgementStatus() != null ? allocation.getAcknowledgementStatus().name() : "ACKNOWLEDGED");
             resp.put("acknowledgementTimestamp", allocation.getAcknowledgementTimestamp() != null ? allocation.getAcknowledgementTimestamp().toString() : null);
             resp.put("message", "Asset receipt acknowledged successfully");
             return ResponseEntity.ok(resp);
+        } catch (org.springframework.web.server.ResponseStatusException e) {
+            return ResponseEntity.status(e.getStatusCode())
+                    .body(Map.of("message", e.getReason() != null ? e.getReason() : "Unable to acknowledge asset"));
+        } catch (org.springframework.dao.DataIntegrityViolationException e) {
+            return ResponseEntity.status(409)
+                    .body(Map.of("message", "Asset allocation is already acknowledged"));
         } catch (Exception e) {
             return ResponseEntity.badRequest().body(Map.of("message", e.getMessage() != null ? e.getMessage() : "Unable to acknowledge asset"));
+        }
+    }
+
+    @GetMapping("/{assetId}/acceptance-preview")
+    public ResponseEntity<?> getAcceptancePreview(@PathVariable Long assetId, HttpServletRequest request) {
+        try {
+            return ResponseEntity.ok(acceptanceService.getAcceptancePreview(assetId, request));
+        } catch (org.springframework.web.server.ResponseStatusException e) {
+            return ResponseEntity.status(e.getStatusCode())
+                    .body(Map.of("message", e.getReason() != null ? e.getReason() : "Unable to load acceptance preview"));
+        } catch (Exception e) {
+            return ResponseEntity.badRequest()
+                    .body(Map.of("message", e.getMessage() != null ? e.getMessage() : "Unable to load acceptance preview"));
+        }
+    }
+
+    @GetMapping("/{assetId}/acceptance-record")
+    public ResponseEntity<?> getAcceptanceRecord(@PathVariable Long assetId, HttpServletRequest request) {
+        try {
+            return ResponseEntity.ok(acceptanceService.getAcceptanceRecordForAsset(assetId, request));
+        } catch (org.springframework.web.server.ResponseStatusException e) {
+            return ResponseEntity.status(e.getStatusCode())
+                    .body(Map.of("message", e.getReason() != null ? e.getReason() : "Unable to load acceptance record"));
+        } catch (Exception e) {
+            return ResponseEntity.badRequest()
+                    .body(Map.of("message", e.getMessage() != null ? e.getMessage() : "Unable to load acceptance record"));
         }
     }
 }

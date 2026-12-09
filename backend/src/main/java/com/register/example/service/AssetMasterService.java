@@ -65,6 +65,9 @@ public class AssetMasterService {
     @Autowired(required = false)
     private com.register.example.procurementv2.service.NumberSeriesService numberSeriesService;
 
+    @Autowired(required = false)
+    private com.register.example.repository.AssetAcceptanceRecordRepository acceptanceRecordRepository;
+
     @org.springframework.transaction.annotation.Transactional
     public void fixReturnedAssetStatuses() {
         try {
@@ -342,6 +345,18 @@ public class AssetMasterService {
                         AssetAllocation allocation = activeAllocations.get(0);
                         dto.setAssignedDate(allocation.getAllocationDate());
                         dto.setAcknowledgementTimestamp(allocation.getAcknowledgementTimestamp());
+
+                        if (acceptanceRecordRepository != null && allocation.getId() != null) {
+                            Optional<com.register.example.entity.AssetAcceptanceRecord> accRec =
+                                    acceptanceRecordRepository.findByAllocationId(allocation.getId());
+                            if (accRec.isPresent()) {
+                                dto.setTermsVersion(accRec.get().getTermsVersion());
+                                dto.setLegacyAcknowledgement(false);
+                            } else if (allocation.getAcknowledgementStatus() == AssetAllocation.AcknowledgementStatus.ACKNOWLEDGED) {
+                                dto.setTermsVersion(null);
+                                dto.setLegacyAcknowledgement(true);
+                            }
+                        }
                         if (dto.getCondition() == null || dto.getCondition().isBlank()) {
                             dto.setCondition(allocation.getConditionAtIssue());
                         }

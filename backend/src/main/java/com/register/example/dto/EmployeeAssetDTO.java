@@ -130,6 +130,8 @@ public class EmployeeAssetDTO {
     @com.fasterxml.jackson.annotation.JsonFormat(pattern = "yyyy-MM-dd")
     private LocalDate returnDueDate;
     private String location;
+    private Integer termsVersion;
+    private Boolean legacyAcknowledgement;
 
     public java.util.Map<String, Object> getTechnicalSpecs() {
         return technicalSpecs;
@@ -169,5 +171,21 @@ public class EmployeeAssetDTO {
 
     public void setLocation(String location) {
         this.location = location;
+    }
+
+    public Integer getTermsVersion() {
+        return termsVersion;
+    }
+
+    public void setTermsVersion(Integer termsVersion) {
+        this.termsVersion = termsVersion;
+    }
+
+    public Boolean getLegacyAcknowledgement() {
+        return legacyAcknowledgement;
+    }
+
+    public void setLegacyAcknowledgement(Boolean legacyAcknowledgement) {
+        this.legacyAcknowledgement = legacyAcknowledgement;
     }
 }

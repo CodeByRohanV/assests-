@@ -74,6 +74,10 @@ features:
   categories_v2: ${CATEGORIES_V2:false}
   procurement_v2: ${PROCUREMENT_V2:true}
 
+asset:
+  acceptance:
+    enforced: ${ASSET_ACCEPTANCE_ENFORCED:false}
+
 # ---------------- HRMS INTEGRATION ----------------
 hrms:
   api:

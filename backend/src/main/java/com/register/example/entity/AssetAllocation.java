@@ -31,6 +31,9 @@ private String allocationId;
     @JsonIgnoreProperties({ "hibernateLazyInitializer", "handler" })
     private Employee employee;
 
+    @Column(name = "employee_id", insertable = false, updatable = false)
+    private String rawEmployeeId;
+
     @Column(nullable = false)
     private LocalDate allocationDate;
 

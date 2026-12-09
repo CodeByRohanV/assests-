@@ -813,33 +813,19 @@ CREATE TABLE IF NOT EXISTS fin_wipe_certificates (
 -- -----------------------------------------------------------------------------
 INSERT IGNORE INTO fin_legal_entities (tenant_id, code, name, state_code, state_name, fy_start_month, is_default, active)
 VALUES
-('rohan-local-dev', 'ORION-IN', 'Orion Technologies Pvt Ltd', '29', 'Karnataka', 4, 1, 1),
 ('scaloz', 'SCALOZ-IN', 'Scaloz Enterprise Pvt Ltd', '29', 'Karnataka', 4, 1, 1);
 
 INSERT IGNORE INTO fin_procurement_settings (tenant_id, updated_by)
 VALUES
-('rohan-local-dev', 'SYSTEM'),
 ('scaloz', 'SYSTEM');
 
 INSERT IGNORE INTO fin_cost_centres (tenant_id, code, name, department, budget_owner_id, budget_owner_name, active)
 VALUES
-('rohan-local-dev', 'CC-ENG', 'Engineering & Cloud', 'Engineering', 'rohan_EMP001', 'Rohan Admin', 1),
-('rohan-local-dev', 'CC-OPS', 'Workplace & Facilities', 'Operations', 'EMP-1005', 'Vikram Rao', 1),
-('rohan-local-dev', 'CC-IT', 'IT Infrastructure', 'IT Support', 'rohan_EMP001', 'Rohan Admin', 1),
 ('scaloz', 'CC-ENG', 'Engineering & Cloud', 'Engineering', 'EMP-1001', 'Rohan Sharma', 1),
 ('scaloz', 'CC-OPS', 'Workplace & Facilities', 'Operations', 'EMP-1005', 'Vikram Malhotra', 1);
 
 INSERT IGNORE INTO fin_approval_rules (tenant_id, document_type, rule_name, step_order, min_amount, approver_type, approver_value, sla_hours, active)
 VALUES
-('rohan-local-dev', 'PURCHASE', 'Reporting Manager Approval', 1, 0.00, 'REPORTING_MANAGER', NULL, 48, 1),
-('rohan-local-dev', 'PURCHASE', 'Budget Owner Approval', 2, 50000.00, 'COST_CENTRE_OWNER', NULL, 48, 1),
-('rohan-local-dev', 'PURCHASE', 'Finance Controller Approval', 3, 500000.00, 'ROLE', 'FINANCE_CONTROLLER', 72, 1),
-('rohan-local-dev', 'SUPPLIER', 'Finance Onboarding Approval', 1, 0.00, 'ROLE', 'FINANCE_AP', 48, 1),
-('rohan-local-dev', 'LEASE', 'Manager Review', 1, 0.00, 'REPORTING_MANAGER', NULL, 48, 1),
-('rohan-local-dev', 'LEASE', 'Finance Controller Approval', 2, 0.00, 'ROLE', 'FINANCE_CONTROLLER', 48, 1),
-('rohan-local-dev', 'DEPRECIATION_ADJ', 'Finance Controller Approval', 1, 0.00, 'ROLE', 'FINANCE_CONTROLLER', 48, 1),
-('rohan-local-dev', 'DISPOSAL', 'Manager Approval', 1, 0.00, 'REPORTING_MANAGER', NULL, 48, 1),
-('rohan-local-dev', 'DISPOSAL', 'Finance Approval', 2, 0.00, 'ROLE', 'FINANCE_CONTROLLER', 48, 1),
 ('scaloz', 'PURCHASE', 'Reporting Manager Approval', 1, 0.00, 'REPORTING_MANAGER', NULL, 48, 1),
 ('scaloz', 'PURCHASE', 'Budget Owner Approval', 2, 50000.00, 'COST_CENTRE_OWNER', NULL, 48, 1),
 ('scaloz', 'PURCHASE', 'Finance Controller Approval', 3, 500000.00, 'ROLE', 'FINANCE_CONTROLLER', 72, 1),

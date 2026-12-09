@@ -147,11 +147,7 @@ public class AssetCategoryService {
         List<AssetCategory> legacyRows = categoryRepository.findAll();
         List<Tenant> tenants = tenantRepository != null ? tenantRepository.findAll()
                 : java.util.Collections.emptyList();
-        String defaultTenantId = tenants.stream()
-                .map(Tenant::getTenantId)
-                .filter(t -> "rohan-local-dev".equals(t))
-                .findFirst()
-                .orElse(tenants.isEmpty() ? null : tenants.get(0).getTenantId());
+        String defaultTenantId = tenants.isEmpty() ? null : tenants.get(0).getTenantId();
         List<AssetCategory> backfillList = new java.util.ArrayList<>();
         for (AssetCategory cat : legacyRows) {
             boolean ch = false;

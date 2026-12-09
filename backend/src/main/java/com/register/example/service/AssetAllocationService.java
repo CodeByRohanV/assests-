@@ -43,6 +43,15 @@ public class AssetAllocationService {
     @Autowired
     private AssetStateMachineService stateMachineService;
 
+    @Autowired
+    private AssetAcceptanceService assetAcceptanceService;
+
+    @Autowired
+    private TeamSecurityHelper teamSecurityHelper;
+
+    @org.springframework.beans.factory.annotation.Value("${asset.acceptance.enforced:false}")
+    private boolean acceptanceEnforced;
+
     @Cacheable(value = "assetAllocations", key = "#pageable.pageNumber + '-' + #pageable.pageSize + '-' + #pageable.sort.toString() + '-' + (#search != null ? #search : '') + '-' + (#tenantId != null ? #tenantId : 'global')")
     public org.springframework.data.domain.Page<AssetAllocation> getAllocationsPaginated(
             org.springframework.data.domain.Pageable pageable, String search, String tenantId) {
@@ -364,34 +373,74 @@ public class AssetAllocationService {
     }
 
     @Transactional
-    public AssetAllocation acknowledgeAllocation(Long assetId) {
+    @CacheEvict(value = "assetAllocations", allEntries = true)
+    public AssetAllocation acknowledgeAllocation(Long assetId,
+                                                 java.util.Map<String, Object> body,
+                                                 jakarta.servlet.http.HttpServletRequest request) {
+        String callerId = teamSecurityHelper.getAuthenticatedEmployeeId();
+        if (callerId == null) {
+            throw new org.springframework.web.server.ResponseStatusException(
+                    org.springframework.http.HttpStatus.UNAUTHORIZED, "Unauthorized");
+        }
+        String tenantId = teamSecurityHelper.getVerifiedTenantId(request);
+        if (tenantId == null) {
+            throw new org.springframework.web.server.ResponseStatusException(
+                    org.springframework.http.HttpStatus.FORBIDDEN, "Tenant context is required");
+        }
+
+        AssetAllocation allocation = assetAcceptanceService.resolveCallerActiveAllocation(assetId, callerId, tenantId);
+
+        if (allocation.getAcknowledgementStatus() == AssetAllocation.AcknowledgementStatus.ACKNOWLEDGED) {
+            throw new org.springframework.web.server.ResponseStatusException(
+                    org.springframework.http.HttpStatus.CONFLICT,
+                    "Asset allocation is already acknowledged");
+        }
+
+        boolean hasBody = body != null && !body.isEmpty();
+        if (acceptanceEnforced && !hasBody) {
+            throw new org.springframework.web.server.ResponseStatusException(
+                    org.springframework.http.HttpStatus.BAD_REQUEST,
+                    "Asset acceptance form submission is required");
+        }
+
+        if (acceptanceEnforced || hasBody) {
+            Boolean accepted = body.get("accepted") instanceof Boolean b ? b : null;
+            String typedSignature = body.get("typedSignature") != null ? body.get("typedSignature").toString() : null;
+            Integer termsVersion = null;
+            Object tvObj = body.get("termsVersion");
+            if (tvObj instanceof Number n) {
+                termsVersion = n.intValue();
+            } else if (tvObj != null) {
+                try {
+                    termsVersion = Integer.parseInt(tvObj.toString().trim());
+                } catch (NumberFormatException ignored) {
+                }
+            }
+            assetAcceptanceService.createAndPersistRecord(
+                    allocation, callerId, tenantId, accepted, typedSignature, termsVersion, request);
+        }
+
         // Use state machine to transition to ACCEPTED
         AssetMaster asset = stateMachineService.transitionState(assetId, com.register.example.entity.AssetLifecycleState.ACCEPTED);
 
-        List<AssetAllocation> allocList = allocationRepository.findByAssetAndActiveTrue(asset);
-        if (allocList.isEmpty()) {
-            throw new RuntimeException("No active allocation found for this asset");
-        }
-        AssetAllocation allocation = allocList.get(0);
-
         allocation.setAcknowledgementStatus(AssetAllocation.AcknowledgementStatus.ACKNOWLEDGED);
         allocation.setAcknowledgementTimestamp(java.time.LocalDateTime.now());
-        
+
         // Sync dynamic values to indicate it's fully allocated/accepted for backward compatibility
         java.util.Map<String, String> currentDynamicValues = asset.getDynamicValues();
         if (currentDynamicValues == null) {
             currentDynamicValues = new java.util.HashMap<>();
         }
-        
+
         putDynamicValueCaseInsensitive(currentDynamicValues, CONST_STATUS, "ACCEPTED");
         putDynamicValueCaseInsensitive(currentDynamicValues, CONST_ASSET_STATUS, "ACCEPTED");
-        
+
         asset.setDynamicValues(currentDynamicValues);
         assetMasterRepository.save(asset);
 
         AssetAllocation saved = allocationRepository.save(allocation);
 
-        String empId = allocation.getEmployee() != null ? allocation.getEmployee().getEmployeeId() : "EMPLOYEE";
+        String empId = allocation.getRawEmployeeId() != null ? allocation.getRawEmployeeId() : callerId;
         auditService.log("ACKNOWLEDGE", asset.getId(), asset.getAssetTag(), empId,
                 "PENDING_ACCEPTANCE", "ACCEPTED - Asset receipt acknowledged");
 
