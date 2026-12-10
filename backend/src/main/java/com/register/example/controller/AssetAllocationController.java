@@ -13,6 +13,7 @@ import org.springframework.web.bind.annotation.*;
 import jakarta.servlet.http.HttpServletRequest;
 
 import org.springframework.security.access.prepost.PreAuthorize;
+
 @RestController
 // @PreAuthorize("@assetSecurity.hasRole('ADMIN', 'IT_ADMIN')")
 @RequestMapping("/api/assets/allocations")
@@ -43,13 +44,14 @@ public class AssetAllocationController {
     private final AuditService auditService;
     private final com.register.example.service.EmployeeService employeeService;
     private final com.register.example.service.AssetAcceptanceService acceptanceService;
+    private final com.register.example.service.AssetAcceptancePdfService acceptancePdfService;
 
     public AssetAllocationController(
             AssetAllocationService allocationService,
             AssetAllocationRepository allocationRepository,
             AuditService auditService,
             com.register.example.service.EmployeeService employeeService) {
-        this(allocationService, allocationRepository, auditService, employeeService, null);
+        this(allocationService, allocationRepository, auditService, employeeService, null, null);
     }
 
     @org.springframework.beans.factory.annotation.Autowired
@@ -58,12 +60,14 @@ public class AssetAllocationController {
             AssetAllocationRepository allocationRepository,
             AuditService auditService,
             com.register.example.service.EmployeeService employeeService,
-            com.register.example.service.AssetAcceptanceService acceptanceService) {
+            com.register.example.service.AssetAcceptanceService acceptanceService,
+            com.register.example.service.AssetAcceptancePdfService acceptancePdfService) {
         this.allocationService = allocationService;
         this.allocationRepository = allocationRepository;
         this.auditService = auditService;
         this.employeeService = employeeService;
         this.acceptanceService = acceptanceService;
+        this.acceptancePdfService = acceptancePdfService;
     }
 
     @GetMapping
@@ -77,21 +81,21 @@ public class AssetAllocationController {
             HttpServletRequest request) {
         try {
             // Validate sort field to prevent SQL injection
-            java.util.Set<String> allowedSortFields = java.util.Set.of("id", CONST_ALLOCATION_ID, CONST_ALLOCATION_DATE, CONST_RETURN_DATE, "active");
+            java.util.Set<String> allowedSortFields = java.util.Set.of("id", CONST_ALLOCATION_ID, CONST_ALLOCATION_DATE,
+                    CONST_RETURN_DATE, "active");
             if (!allowedSortFields.contains(sortBy)) {
                 sortBy = "id";
             }
-            
+
             org.springframework.data.domain.Pageable pageable = org.springframework.data.domain.PageRequest.of(
-                page, size, 
-                sortDir.equalsIgnoreCase("desc") ? 
-                    org.springframework.data.domain.Sort.by(sortBy).descending() : 
-                    org.springframework.data.domain.Sort.by(sortBy).ascending()
-            );
-            
+                    page, size,
+                    sortDir.equalsIgnoreCase("desc") ? org.springframework.data.domain.Sort.by(sortBy).descending()
+                            : org.springframework.data.domain.Sort.by(sortBy).ascending());
+
             String tenantId = (String) request.getAttribute("X-Tenant-ID");
-            org.springframework.data.domain.Page<AssetAllocation> allocations = allocationService.getAllocationsPaginated(pageable, search, tenantId);
-            
+            org.springframework.data.domain.Page<AssetAllocation> allocations = allocationService
+                    .getAllocationsPaginated(pageable, search, tenantId);
+
             return allocations.map(this::convertAllocationToMap);
         } catch (Exception e) {
             e.printStackTrace();
@@ -100,9 +104,12 @@ public class AssetAllocationController {
     }
 
     private String getDisplayEmployeeId(String id) {
-        if (id == null) return "";
-        if (id.contains("_")) return id.substring(id.lastIndexOf('_') + 1);
-        if (id.contains("-")) return id.substring(id.lastIndexOf('-') + 1);
+        if (id == null)
+            return "";
+        if (id.contains("_"))
+            return id.substring(id.lastIndexOf('_') + 1);
+        if (id.contains("-"))
+            return id.substring(id.lastIndexOf('-') + 1);
         return id;
     }
 
@@ -111,7 +118,8 @@ public class AssetAllocationController {
         map.put("id", a.getId());
         map.put(CONST_ALLOCATION_ID, a.getAllocationId());
         map.put(CONST_ALLOCATION_DATE, a.getAllocationDate() != null ? a.getAllocationDate().toString() : null);
-        map.put(CONST_EXPECTED_RETURN_DATE, a.getExpectedReturnDate() != null ? a.getExpectedReturnDate().toString() : null);
+        map.put(CONST_EXPECTED_RETURN_DATE,
+                a.getExpectedReturnDate() != null ? a.getExpectedReturnDate().toString() : null);
         map.put(CONST_CONDITION_AT_ISSUE, a.getConditionAtIssue());
         map.put(CONST_ACCESSORIES_ISSUED, a.getAccessoriesIssued());
         map.put("active", a.isActive());
@@ -119,9 +127,11 @@ public class AssetAllocationController {
         map.put(CONST_CONDITION_AT_RETURN, a.getConditionAtReturn());
         map.put(CONST_DAMAGE_NOTES, a.getDamageNotes());
         map.put(CONST_VERIFIED_BY, a.getVerifiedBy());
-        map.put("acknowledgementStatus", a.getAcknowledgementStatus() != null ? a.getAcknowledgementStatus().name() : "PENDING");
-        map.put("acknowledgementTimestamp", a.getAcknowledgementTimestamp() != null ? a.getAcknowledgementTimestamp().toString() : null);
-        
+        map.put("acknowledgementStatus",
+                a.getAcknowledgementStatus() != null ? a.getAcknowledgementStatus().name() : "PENDING");
+        map.put("acknowledgementTimestamp",
+                a.getAcknowledgementTimestamp() != null ? a.getAcknowledgementTimestamp().toString() : null);
+
         if (a.getAsset() != null) {
             java.util.Map<String, Object> assetMap = new java.util.HashMap<>();
             assetMap.put("id", a.getAsset().getId());
@@ -137,10 +147,12 @@ public class AssetAllocationController {
             if (dv != null) {
                 for (java.util.Map.Entry<String, String> entry : dv.entrySet()) {
                     String k = entry.getKey().toLowerCase().trim();
-                    if (model == null && (k.equals("asset model name") || k.equals("asset model") || k.equals("model name") || k.equals("model") || k.equals("asset name"))) {
+                    if (model == null && (k.equals("asset model name") || k.equals("asset model")
+                            || k.equals("model name") || k.equals("model") || k.equals("asset name"))) {
                         model = entry.getValue();
                     }
-                    if (config == null && (k.equals("configurations") || k.equals("configuration") || k.equals("config"))) {
+                    if (config == null
+                            && (k.equals("configurations") || k.equals("configuration") || k.equals("config"))) {
                         config = entry.getValue();
                     }
                 }
@@ -156,24 +168,24 @@ public class AssetAllocationController {
             assetMap.put("assetModelName", model);
             assetMap.put("configuration", config);
             assetMap.put("notes", a.getAsset().getNotes());
-            
+
             if (a.getAsset().getCategory() != null) {
                 java.util.Map<String, Object> catMap = new java.util.HashMap<>();
                 catMap.put("id", a.getAsset().getCategory().getId());
                 catMap.put("name", a.getAsset().getCategory().getName());
                 assetMap.put("category", catMap);
             }
-            
+
             if (a.getAsset().getSubCategory() != null) {
                 java.util.Map<String, Object> subMap = new java.util.HashMap<>();
                 subMap.put("id", a.getAsset().getSubCategory().getId());
                 subMap.put("name", a.getAsset().getSubCategory().getName());
                 assetMap.put("subCategory", subMap);
             }
-            
+
             map.put(CONST_ASSET, assetMap);
         }
-        
+
         if (a.getEmployee() != null) {
             java.util.Map<String, Object> employeeMap = new java.util.HashMap<>();
             employeeMap.put(CONST_EMPLOYEE_ID, a.getEmployee().getEmployeeId());
@@ -187,7 +199,7 @@ public class AssetAllocationController {
         // Add visual evidence images
         map.put("issuedImage", a.getIssuedImageForJson());
         map.put(CONST_RETURN_IMAGE, a.getReturnImageForJson());
-        
+
         return map;
     }
 
@@ -196,8 +208,8 @@ public class AssetAllocationController {
             @RequestParam(required = false) String userId, HttpServletRequest request) {
         try {
             String resolvedUserId = null;
-            org.springframework.security.core.Authentication auth =
-                    org.springframework.security.core.context.SecurityContextHolder.getContext().getAuthentication();
+            org.springframework.security.core.Authentication auth = org.springframework.security.core.context.SecurityContextHolder
+                    .getContext().getAuthentication();
             if (auth != null && auth.isAuthenticated() && auth.getPrincipal() != null) {
                 String principal = auth.getName();
                 if (principal != null && !principal.isBlank()
@@ -219,7 +231,7 @@ public class AssetAllocationController {
             auditRequest.put(CONST_CONDITION_AT_ISSUE, requestBody.get(CONST_CONDITION_AT_ISSUE));
             auditRequest.put(CONST_ACCESSORIES_ISSUED, requestBody.get(CONST_ACCESSORIES_ISSUED));
             auditRequest.put(CONST_EXPECTED_RETURN_DATE, requestBody.get(CONST_EXPECTED_RETURN_DATE));
-            
+
             // Manual mapping from Map to AssetAllocation since it contains an image string
             AssetAllocation allocation = new AssetAllocation();
 
@@ -249,10 +261,12 @@ public class AssetAllocationController {
             }
 
             allocation.setConditionAtIssue(
-                    requestBody.get(CONST_CONDITION_AT_ISSUE) != null ? requestBody.get(CONST_CONDITION_AT_ISSUE).toString()
+                    requestBody.get(CONST_CONDITION_AT_ISSUE) != null
+                            ? requestBody.get(CONST_CONDITION_AT_ISSUE).toString()
                             : null);
             allocation.setAccessoriesIssued(
-                    requestBody.get(CONST_ACCESSORIES_ISSUED) != null ? requestBody.get(CONST_ACCESSORIES_ISSUED).toString()
+                    requestBody.get(CONST_ACCESSORIES_ISSUED) != null
+                            ? requestBody.get(CONST_ACCESSORIES_ISSUED).toString()
                             : null);
 
             // Map expectedReturnDate (sent as "yyyy-MM-dd" string from frontend)
@@ -266,15 +280,16 @@ public class AssetAllocationController {
             String issuedImageBase64 = (String) requestBody.get("issuedImage");
 
             AssetAllocation result = allocationService.allocateAsset(allocation, issuedImageBase64, userId);
-            
+
             // Log successful asset allocation
             HashMap<String, Object> allocationResult = new HashMap<>();
             allocationResult.put(CONST_ALLOCATION_ID, result.getId());
             allocationResult.put("assetId", result.getAsset().getId());
             allocationResult.put(CONST_EMPLOYEE_ID, result.getEmployee().getEmployeeId());
             allocationResult.put(CONST_EXPECTED_RETURN_DATE, result.getExpectedReturnDate());
-            
-            auditService.logCustomAction("ALLOCATE_ASSET", CONST_ASSET_ALLOCATION_UPPER, CONST_ASSET_ALLOCATION, result.getId(), 
+
+            auditService.logCustomAction("ALLOCATE_ASSET", CONST_ASSET_ALLOCATION_UPPER, CONST_ASSET_ALLOCATION,
+                    result.getId(),
                     userId, "USER", "Asset allocated successfully", auditRequest, allocationResult, null, request);
 
             java.util.Map<String, Object> responseMap = new java.util.HashMap<>();
@@ -284,8 +299,10 @@ public class AssetAllocationController {
         } catch (Exception e) {
             e.printStackTrace();
             try {
-                auditService.logCustomAction("ALLOCATE_ASSET", CONST_ASSET_ALLOCATION_UPPER, CONST_ASSET_ALLOCATION, null, 
-                        userId, "USER", "Failed to allocate asset - Error: " + e.getMessage(), requestBody, null, null, request);
+                auditService.logCustomAction("ALLOCATE_ASSET", CONST_ASSET_ALLOCATION_UPPER, CONST_ASSET_ALLOCATION,
+                        null,
+                        userId, "USER", "Failed to allocate asset - Error: " + e.getMessage(), requestBody, null, null,
+                        request);
             } catch (Exception auditEx) {
                 logger.error("Audit log failed: {}", auditEx.getMessage());
             }
@@ -318,8 +335,9 @@ public class AssetAllocationController {
             returnRequest.put(CONST_VERIFIED_BY, verifiedBy);
             returnRequest.put(CONST_RETURN_IMAGE, returnImage != null ? "[IMAGE_DATA]" : null);
 
-            AssetAllocation result = allocationService.processReturn(id, conditionAtReturn, returnImage, damageNotes, verifiedBy, userId);
-            
+            AssetAllocation result = allocationService.processReturn(id, conditionAtReturn, returnImage, damageNotes,
+                    verifiedBy, userId);
+
             // Log successful asset return
             HashMap<String, Object> returnResult = new HashMap<>();
             returnResult.put(CONST_ALLOCATION_ID, result.getId());
@@ -327,8 +345,8 @@ public class AssetAllocationController {
             returnResult.put(CONST_CONDITION_AT_RETURN, result.getConditionAtReturn());
             returnResult.put(CONST_DAMAGE_NOTES, result.getDamageNotes());
             returnResult.put(CONST_VERIFIED_BY, result.getVerifiedBy());
-            
-            auditService.logCustomAction("RETURN_ASSET", CONST_ASSET_ALLOCATION_UPPER, CONST_ASSET_ALLOCATION, id, 
+
+            auditService.logCustomAction("RETURN_ASSET", CONST_ASSET_ALLOCATION_UPPER, CONST_ASSET_ALLOCATION, id,
                     userId, "USER", "Asset returned successfully", returnRequest, returnResult, null, request);
 
             java.util.Map<String, Object> responseMap = new java.util.HashMap<>();
@@ -336,9 +354,11 @@ public class AssetAllocationController {
             responseMap.put("message", "Success");
             return ResponseEntity.ok(responseMap);
         } catch (Exception e) {
-            auditService.logCustomAction("RETURN_ASSET", CONST_ASSET_ALLOCATION_UPPER, CONST_ASSET_ALLOCATION, id, 
-                    userId, "USER", "Failed to return asset - Error: " + e.getMessage(), returnData, null, null, request);
-            return ResponseEntity.badRequest().body(java.util.Map.of("message", "Failed to return asset: " + e.getMessage()));
+            auditService.logCustomAction("RETURN_ASSET", CONST_ASSET_ALLOCATION_UPPER, CONST_ASSET_ALLOCATION, id,
+                    userId, "USER", "Failed to return asset - Error: " + e.getMessage(), returnData, null, null,
+                    request);
+            return ResponseEntity.badRequest()
+                    .body(java.util.Map.of("message", "Failed to return asset: " + e.getMessage()));
         }
     }
 
@@ -350,31 +370,37 @@ public class AssetAllocationController {
         try {
             // Get allocation details before deletion for audit
             AssetAllocation allocation = allocationRepository.findById(id).orElse(null);
-            
+
             if (allocation == null) {
-                auditService.logCustomAction(CONST_DELETE_ASSET_ALLOCATION, CONST_ASSET_ALLOCATION_UPPER, CONST_ASSET_ALLOCATION, id, 
-                        userId, "USER", "Failed to delete asset allocation - Allocation not found", null, null, null, request);
+                auditService.logCustomAction(CONST_DELETE_ASSET_ALLOCATION, CONST_ASSET_ALLOCATION_UPPER,
+                        CONST_ASSET_ALLOCATION, id,
+                        userId, "USER", "Failed to delete asset allocation - Allocation not found", null, null, null,
+                        request);
                 return ResponseEntity.notFound().build();
             }
-            
+
             HashMap<String, Object> deletedAllocation = new HashMap<>();
             deletedAllocation.put(CONST_ALLOCATION_ID, allocation.getId());
             deletedAllocation.put(CONST_ALLOCATION_DATE, allocation.getAllocationDate());
             deletedAllocation.put("assetId", allocation.getAsset().getId());
             deletedAllocation.put(CONST_EMPLOYEE_ID, allocation.getEmployee().getEmployeeId());
             deletedAllocation.put(CONST_CONDITION_AT_ISSUE, allocation.getConditionAtIssue());
-            
+
             allocationService.deleteAllocation(id, userId);
-            
+
             // Log successful allocation deletion
-            auditService.logCustomAction(CONST_DELETE_ASSET_ALLOCATION, CONST_ASSET_ALLOCATION_UPPER, CONST_ASSET_ALLOCATION, id, 
+            auditService.logCustomAction(CONST_DELETE_ASSET_ALLOCATION, CONST_ASSET_ALLOCATION_UPPER,
+                    CONST_ASSET_ALLOCATION, id,
                     userId, "USER", "Asset allocation deleted successfully", deletedAllocation, null, null, request);
-            
+
             return ResponseEntity.ok(java.util.Map.of("message", "Allocation deleted successfully"));
         } catch (Exception e) {
-            auditService.logCustomAction(CONST_DELETE_ASSET_ALLOCATION, CONST_ASSET_ALLOCATION_UPPER, CONST_ASSET_ALLOCATION, id, 
-                    userId, "USER", "Failed to delete asset allocation - Error: " + e.getMessage(), null, null, null, request);
-            return ResponseEntity.badRequest().body(java.util.Map.of("message", "Failed to delete allocation: " + e.getMessage()));
+            auditService.logCustomAction(CONST_DELETE_ASSET_ALLOCATION, CONST_ASSET_ALLOCATION_UPPER,
+                    CONST_ASSET_ALLOCATION, id,
+                    userId, "USER", "Failed to delete asset allocation - Error: " + e.getMessage(), null, null, null,
+                    request);
+            return ResponseEntity.badRequest()
+                    .body(java.util.Map.of("message", "Failed to delete allocation: " + e.getMessage()));
         }
     }
 
@@ -387,8 +413,13 @@ public class AssetAllocationController {
             AssetAllocation allocation = allocationService.acknowledgeAllocation(assetId, body, request);
             Map<String, Object> resp = new HashMap<>();
             resp.put("id", allocation.getId());
-            resp.put("acknowledgementStatus", allocation.getAcknowledgementStatus() != null ? allocation.getAcknowledgementStatus().name() : "ACKNOWLEDGED");
-            resp.put("acknowledgementTimestamp", allocation.getAcknowledgementTimestamp() != null ? allocation.getAcknowledgementTimestamp().toString() : null);
+            resp.put("acknowledgementStatus",
+                    allocation.getAcknowledgementStatus() != null ? allocation.getAcknowledgementStatus().name()
+                            : "ACKNOWLEDGED");
+            resp.put("acknowledgementTimestamp",
+                    allocation.getAcknowledgementTimestamp() != null
+                            ? allocation.getAcknowledgementTimestamp().toString()
+                            : null);
             resp.put("message", "Asset receipt acknowledged successfully");
             return ResponseEntity.ok(resp);
         } catch (org.springframework.web.server.ResponseStatusException e) {
@@ -398,7 +429,8 @@ public class AssetAllocationController {
             return ResponseEntity.status(409)
                     .body(Map.of("message", "Asset allocation is already acknowledged"));
         } catch (Exception e) {
-            return ResponseEntity.badRequest().body(Map.of("message", e.getMessage() != null ? e.getMessage() : "Unable to acknowledge asset"));
+            return ResponseEntity.badRequest()
+                    .body(Map.of("message", e.getMessage() != null ? e.getMessage() : "Unable to acknowledge asset"));
         }
     }
 
@@ -408,10 +440,12 @@ public class AssetAllocationController {
             return ResponseEntity.ok(acceptanceService.getAcceptancePreview(assetId, request));
         } catch (org.springframework.web.server.ResponseStatusException e) {
             return ResponseEntity.status(e.getStatusCode())
-                    .body(Map.of("message", e.getReason() != null ? e.getReason() : "Unable to load acceptance preview"));
+                    .body(Map.of("message",
+                            e.getReason() != null ? e.getReason() : "Unable to load acceptance preview"));
         } catch (Exception e) {
             return ResponseEntity.badRequest()
-                    .body(Map.of("message", e.getMessage() != null ? e.getMessage() : "Unable to load acceptance preview"));
+                    .body(Map.of("message",
+                            e.getMessage() != null ? e.getMessage() : "Unable to load acceptance preview"));
         }
     }
 
@@ -421,11 +455,34 @@ public class AssetAllocationController {
             return ResponseEntity.ok(acceptanceService.getAcceptanceRecordForAsset(assetId, request));
         } catch (org.springframework.web.server.ResponseStatusException e) {
             return ResponseEntity.status(e.getStatusCode())
-                    .body(Map.of("message", e.getReason() != null ? e.getReason() : "Unable to load acceptance record"));
+                    .body(Map.of("message",
+                            e.getReason() != null ? e.getReason() : "Unable to load acceptance record"));
         } catch (Exception e) {
             return ResponseEntity.badRequest()
-                    .body(Map.of("message", e.getMessage() != null ? e.getMessage() : "Unable to load acceptance record"));
+                    .body(Map.of("message",
+                            e.getMessage() != null ? e.getMessage() : "Unable to load acceptance record"));
+        }
+    }
+
+    @GetMapping("/{assetId}/acceptance-record/pdf")
+    public ResponseEntity<?> downloadAcceptanceRecordPdf(@PathVariable Long assetId, HttpServletRequest request) {
+        try {
+            com.register.example.service.AssetAcceptanceService.PdfRecordContext ctx =
+                    acceptanceService.getAcceptanceRecordAndTemplateForPdf(assetId, request);
+            byte[] pdfBytes = acceptancePdfService.generatePdf(ctx.record(), ctx.template());
+            String filename = acceptancePdfService.buildSanitizedFilename(ctx.record());
+
+            return ResponseEntity.ok()
+                    .contentType(org.springframework.http.MediaType.APPLICATION_PDF)
+                    .header(org.springframework.http.HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"" + filename + "\"")
+                    .header(org.springframework.http.HttpHeaders.CACHE_CONTROL, "no-store")
+                    .body(pdfBytes);
+        } catch (org.springframework.web.server.ResponseStatusException e) {
+            return ResponseEntity.status(e.getStatusCode())
+                    .body(Map.of("message", e.getReason() != null ? e.getReason() : "Unable to download signed form"));
+        } catch (Exception e) {
+            return ResponseEntity.internalServerError()
+                    .body(Map.of("message", "Unable to generate signed acceptance PDF"));
         }
     }
 }
-

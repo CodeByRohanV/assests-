@@ -41,7 +41,8 @@ public class AssetImportController {
                         .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"asset_import_template.csv\"")
                         .body(csvData);
             } else {
-                byte[] xlsxData = assetBulkService.generateTemplate(columns);
+                String tenantId = (String) servletRequest.getAttribute("X-Tenant-ID");
+                byte[] xlsxData = assetBulkService.generateTemplate(columns, tenantId);
                 return ResponseEntity.ok()
                         .header(HttpHeaders.CONTENT_TYPE, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
                         .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"asset_import_template.xlsx\"")

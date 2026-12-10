@@ -405,7 +405,6 @@ public class AssetAllocationService {
 
         if (acceptanceEnforced || hasBody) {
             Boolean accepted = body.get("accepted") instanceof Boolean b ? b : null;
-            String typedSignature = body.get("typedSignature") != null ? body.get("typedSignature").toString() : null;
             Integer termsVersion = null;
             Object tvObj = body.get("termsVersion");
             if (tvObj instanceof Number n) {
@@ -417,7 +416,7 @@ public class AssetAllocationService {
                 }
             }
             assetAcceptanceService.createAndPersistRecord(
-                    allocation, callerId, tenantId, accepted, typedSignature, termsVersion, request);
+                    allocation, callerId, tenantId, accepted, termsVersion, request);
         }
 
         // Use state machine to transition to ACCEPTED

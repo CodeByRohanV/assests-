@@ -1,4 +1,4 @@
-import React, { useState, useRef, useMemo } from 'react';
+import React, { useState, useRef, useMemo, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import * as XLSX from 'xlsx';
 import {
@@ -64,7 +64,7 @@ const autoMatchHeader = (header) => {
     if (!header) return '';
     const norm = canonicalKey(header);
 
-    if (norm === 'category' || norm === 'assetcategory') return 'Category';
+    if (norm === 'category' || norm === 'assetcategory' || norm === 'assestcategory') return 'Category';
     if (norm === 'subcategory' || norm === 'subcat' || norm === 'subcategory') return 'Sub-category';
     if (norm === 'assetmodelname' || norm === 'assetmodel' || norm === 'model' || norm === 'modelname' || norm === 'assetname' || norm === 'devicemodel') return 'Asset Model Name';
     if (norm === 'configuration' || norm === 'configurations' || norm === 'config' || norm === 'specifications' || norm === 'specs') return 'Configurations';
@@ -122,6 +122,21 @@ const AssetImportModule = () => {
     const [validationResult, setValidationResult] = useState(null);
     const [valFilter, setValFilter] = useState('ALL');
     const [valSearch, setValSearch] = useState('');
+    const [categoryTree, setCategoryTree] = useState([]);
+    const [valueResolutionMap, setValueResolutionMap] = useState({});
+
+    useEffect(() => {
+        const fetchCategoryTree = async () => {
+            try {
+                const res = await api.get('/assets/categories/tree');
+                const cats = Array.isArray(res.data?.categories) ? res.data.categories : [];
+                setCategoryTree(cats.filter(c => c.name && c.name.toLowerCase() !== 'uncategorized'));
+            } catch (err) {
+                console.warn('Could not load category tree for import resolution:', err);
+            }
+        };
+        fetchCategoryTree();
+    }, []);
 
     // Review & Execution States (Step 4 & 5)
     const [options, setOptions] = useState({
@@ -372,13 +387,13 @@ const AssetImportModule = () => {
         });
     };
 
-    const prepareRowsForBackend = () => {
+    const prepareRowsForBackend = (sourceRows = parsedData) => {
         const mappedTargets = getMappedTargets();
         const hasOwnershipMapped = mappedTargets.has('Ownership Model');
         const hasLocationMapped = mappedTargets.has('Location');
         const hasStatusMapped = mappedTargets.has('Asset Status');
 
-        return parsedData.map(row => {
+        return sourceRows.map(row => {
             const copy = { ...row };
             if (!hasOwnershipMapped && defaultValues.ownershipModel) {
                 copy['Ownership Model'] = defaultValues.ownershipModel;
@@ -397,27 +412,138 @@ const AssetImportModule = () => {
     // Validation & Execution Handlers (Step 3 & 4)
     // ─────────────────────────────────────────────────────────────────────────────
 
-    const runValidation = async () => {
+    const computeUnmatchedCategoryPairs = (rows, tree) => {
+        if (!Array.isArray(rows) || !Array.isArray(tree) || tree.length === 0) return [];
+        const pairMap = new Map();
+
+        rows.forEach(r => {
+            const data = r.mappedData || {};
+            const rawCat = (data['Category'] || '').trim();
+            const rawSub = (data['Sub-category'] || '').trim();
+            if (!rawCat) return;
+
+            const topMatch = tree.find(c => (c.name || '').trim().toLowerCase() === rawCat.toLowerCase());
+            if (topMatch) {
+                if (rawSub) {
+                    const subExists = (topMatch.subCategories || []).some(
+                        s => (s.name || '').trim().toLowerCase() === rawSub.toLowerCase()
+                    );
+                    if (!subExists) {
+                        const key = `${rawCat}|||${rawSub}`;
+                        if (!pairMap.has(key)) {
+                            pairMap.set(key, {
+                                key,
+                                rawCat,
+                                rawSub,
+                                count: 1,
+                                reason: `Sub-Category "${rawSub}" is not under "${topMatch.name}"`,
+                                suggestedCat: topMatch.name,
+                                suggestedSub: ''
+                            });
+                        } else {
+                            pairMap.get(key).count += 1;
+                        }
+                    }
+                }
+                return;
+            }
+
+            // Check if rawCat actually matches a known Sub-Category in the tree
+            let foundParent = null;
+            let foundSub = null;
+            for (const parent of tree) {
+                const sub = (parent.subCategories || []).find(
+                    s => (s.name || '').trim().toLowerCase() === rawCat.toLowerCase()
+                );
+                if (sub) {
+                    foundParent = parent;
+                    foundSub = sub;
+                    break;
+                }
+            }
+
+            const key = `${rawCat}|||${rawSub}`;
+            if (!pairMap.has(key)) {
+                pairMap.set(key, {
+                    key,
+                    rawCat,
+                    rawSub,
+                    count: 1,
+                    reason: foundParent
+                        ? `"${rawCat}" is a Sub-Category under "${foundParent.name}"`
+                        : `"${rawCat}" is not a registered Category`,
+                    suggestedCat: foundParent ? foundParent.name : '',
+                    suggestedSub: foundSub ? foundSub.name : rawSub
+                });
+            } else {
+                pairMap.get(key).count += 1;
+            }
+        });
+
+        return Array.from(pairMap.values());
+    };
+
+    const runValidation = async (overrideRows = null, overrideMapping = null) => {
         setIsValidating(true);
         setUploadError('');
         try {
             const currentUserId = sessionStorage.getItem("employeeId") || "ADMIN";
-            const processedRows = prepareRowsForBackend();
+            const activeMapping = overrideMapping || columnMapping;
+            const processedRows = prepareRowsForBackend(overrideRows || parsedData);
             const payload = {
                 fileName,
                 rows: processedRows,
-                columnMapping,
+                columnMapping: activeMapping,
                 options
             };
 
             const res = await api.post(`/assets/import/validate?userId=${encodeURIComponent(currentUserId)}`, payload);
             setValidationResult(res.data);
+
+            const pairs = computeUnmatchedCategoryPairs(res.data?.rowValidations || [], categoryTree);
+            const initialResolutions = {};
+            pairs.forEach(p => {
+                initialResolutions[p.key] = {
+                    targetCategory: p.suggestedCat || '',
+                    targetSubCategory: p.suggestedSub || ''
+                };
+            });
+            setValueResolutionMap(initialResolutions);
             setCurrentStep(3);
         } catch (err) {
             alert('Validation error: ' + (err.response?.data?.message || err.message));
         } finally {
             setIsValidating(false);
         }
+    };
+
+    const applyCategoryValueMappings = async () => {
+        const catHeader = Object.keys(columnMapping).find(h => columnMapping[h] === 'Category') || 'Category';
+        let subCatHeader = Object.keys(columnMapping).find(h => columnMapping[h] === 'Sub-category');
+        let nextMapping = columnMapping;
+
+        if (!subCatHeader) {
+            subCatHeader = 'Sub-category';
+            nextMapping = { ...columnMapping, [subCatHeader]: 'Sub-category' };
+            setColumnMapping(nextMapping);
+        }
+
+        const updatedRows = parsedData.map(row => {
+            const rawCat = String(row[catHeader] || '').trim();
+            const rawSub = String(row[subCatHeader] || '').trim();
+            const key = `${rawCat}|||${rawSub}`;
+            const resolution = valueResolutionMap[key];
+            if (!resolution || !resolution.targetCategory) return row;
+
+            return {
+                ...row,
+                [catHeader]: resolution.targetCategory,
+                [subCatHeader]: resolution.targetSubCategory !== undefined ? resolution.targetSubCategory : rawSub
+            };
+        });
+
+        setParsedData(updatedRows);
+        await runValidation(updatedRows, nextMapping);
     };
 
     const exportValidationReport = () => {
@@ -533,6 +659,11 @@ const AssetImportModule = () => {
         const issues = [...(r.errors || []), ...(r.warnings || [])].join(' ').toLowerCase();
         return serial.includes(term) || model.includes(term) || category.includes(term) || issues.includes(term);
     });
+
+    const unmatchedCategoryPairs = useMemo(
+        () => computeUnmatchedCategoryPairs(validationResult?.rowValidations || [], categoryTree),
+        [validationResult, categoryTree]
+    );
 
     const mappedColumnsCount = Object.values(columnMapping).filter(v => v && v !== 'SKIP').length;
     const unmappedMandatory = getUnmappedMandatoryFields();
@@ -934,7 +1065,7 @@ const AssetImportModule = () => {
                             type="button"
                             className="ealm-btn ealm-btn-primary"
                             disabled={unmappedMandatory.length > 0 || isValidating}
-                            onClick={runValidation}
+                            onClick={() => runValidation()}
                         >
                             {isValidating ? (
                                 <>
@@ -956,6 +1087,120 @@ const AssetImportModule = () => {
                ========================================================================= */}
             {currentStep === 3 && validationResult && (
                 <div className="asset-import-view-container">
+                    {/* Interactive Category & Sub-Category Value Mapping Card */}
+                    {unmatchedCategoryPairs.length > 0 && categoryTree.length > 0 && (
+                        <div style={{
+                            background: '#ffffff',
+                            border: '1px solid #f59e0b',
+                            borderRadius: '8px',
+                            padding: '14px 16px',
+                            marginBottom: '12px'
+                        }}>
+                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px', flexWrap: 'wrap', gap: '8px' }}>
+                                <div>
+                                    <div style={{ fontSize: '0.92rem', fontWeight: 700, color: '#0f172a', display: 'flex', alignItems: 'center', gap: '6px' }}>
+                                        <FiAlertTriangle style={{ color: '#d97706' }} />
+                                        Fix Unrecognized Categories & Sub-Categories ({unmatchedCategoryPairs.length})
+                                    </div>
+                                    <div style={{ fontSize: '0.78rem', color: '#64748b', marginTop: '2px' }}>
+                                        Map spreadsheet values to your portal&apos;s Categories and Sub-Categories without editing the Excel file.
+                                    </div>
+                                </div>
+                                <button
+                                    type="button"
+                                    className="ealm-btn ealm-btn-primary"
+                                    style={{ height: '32px', fontSize: '0.8rem', borderRadius: '8px' }}
+                                    disabled={isValidating || !Object.values(valueResolutionMap).some(v => v?.targetCategory)}
+                                    onClick={applyCategoryValueMappings}
+                                >
+                                    {isValidating ? 'Applying...' : 'Apply Mapping & Re-validate'}
+                                </button>
+                            </div>
+
+                            <div className="asset-table-wrapper" style={{ maxHeight: '220px', overflowY: 'auto' }}>
+                                <table className="asset-mapping-table" style={{ marginBottom: 0 }}>
+                                    <thead>
+                                        <tr>
+                                            <th style={{ width: '32%' }}>Spreadsheet Value</th>
+                                            <th style={{ width: '24%' }}>Detected Issue</th>
+                                            <th style={{ width: '22%' }}>Portal Category</th>
+                                            <th style={{ width: '22%' }}>Portal Sub-Category</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        {unmatchedCategoryPairs.map(pair => {
+                                            const currentRes = valueResolutionMap[pair.key] || { targetCategory: '', targetSubCategory: '' };
+                                            const selectedParent = categoryTree.find(c => c.name === currentRes.targetCategory);
+                                            const childSubs = selectedParent?.subCategories || [];
+
+                                            return (
+                                                <tr key={pair.key}>
+                                                    <td>
+                                                        <div style={{ fontSize: '0.8rem', fontWeight: 600, color: '#0f172a' }}>
+                                                            {pair.rawCat}
+                                                            {pair.rawSub ? <span style={{ color: '#64748b', fontWeight: 500 }}> &rarr; {pair.rawSub}</span> : null}
+                                                        </div>
+                                                        <div style={{ fontSize: '0.72rem', color: '#94a3b8' }}>
+                                                            {pair.count} {pair.count === 1 ? 'row' : 'rows'}
+                                                        </div>
+                                                    </td>
+                                                    <td style={{ fontSize: '0.76rem', color: '#b45309' }}>
+                                                        {pair.reason}
+                                                    </td>
+                                                    <td>
+                                                        <select
+                                                            className="form-control"
+                                                            style={{ height: '32px', fontSize: '0.8rem', borderRadius: '8px' }}
+                                                            value={currentRes.targetCategory}
+                                                            onChange={(e) => {
+                                                                const nextCat = e.target.value;
+                                                                setValueResolutionMap(prev => ({
+                                                                    ...prev,
+                                                                    [pair.key]: {
+                                                                        targetCategory: nextCat,
+                                                                        targetSubCategory: ''
+                                                                    }
+                                                                }));
+                                                            }}
+                                                        >
+                                                            <option value="">-- Keep As-Is --</option>
+                                                            {categoryTree.map(cat => (
+                                                                <option key={cat.id || cat.name} value={cat.name}>{cat.name}</option>
+                                                            ))}
+                                                        </select>
+                                                    </td>
+                                                    <td>
+                                                        <select
+                                                            className="form-control"
+                                                            style={{ height: '32px', fontSize: '0.8rem', borderRadius: '8px' }}
+                                                            value={currentRes.targetSubCategory}
+                                                            disabled={!currentRes.targetCategory}
+                                                            onChange={(e) => {
+                                                                const nextSub = e.target.value;
+                                                                setValueResolutionMap(prev => ({
+                                                                    ...prev,
+                                                                    [pair.key]: {
+                                                                        ...prev[pair.key],
+                                                                        targetSubCategory: nextSub
+                                                                    }
+                                                                }));
+                                                            }}
+                                                        >
+                                                            <option value="">-- None --</option>
+                                                            {childSubs.map(sub => (
+                                                                <option key={sub.id || sub.name} value={sub.name}>{sub.name}</option>
+                                                            ))}
+                                                        </select>
+                                                    </td>
+                                                </tr>
+                                            );
+                                        })}
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    )}
+
                     {/* Filter Toolbar (All, Valid, Warnings, Errors) */}
                     <div className="asset-val-toolbar">
                         <div className="asset-filter-tabs">

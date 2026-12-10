@@ -55,7 +55,7 @@ public class AssetBulkService {
         if (norm.equals("serialnumber") || norm.equals("serialno") || norm.equals("serial") || norm.equals("sn") || norm.equals("slno") || norm.equals("sln")) {
             return "serial_number";
         }
-        if (norm.equals("category") || norm.equals("assetcategory")) {
+        if (norm.equals("category") || norm.equals("assetcategory") || norm.equals("assestcategory")) {
             return "category";
         }
         if (norm.equals("assetmodel") || norm.equals("assetmodelname") || norm.equals("model") || norm.equals("modelname") || norm.equals("assetname") || norm.equals("name")) {
@@ -118,6 +118,10 @@ public class AssetBulkService {
     }
 
     public byte[] generateTemplate(List<String> specificFields) throws IOException {
+        return generateTemplate(specificFields, null);
+    }
+
+    public byte[] generateTemplate(List<String> specificFields, String tenantId) throws IOException {
         try (Workbook workbook = new XSSFWorkbook()) {
             Sheet sheet = workbook.createSheet("Assets");
 
@@ -126,6 +130,9 @@ public class AssetBulkService {
             Font font = workbook.createFont();
             font.setBold(true);
             headerStyle.setFont(font);
+
+            TemplateReferenceData refData = buildTemplateReferenceData(tenantId);
+            Sheet guideSheet = createValidValuesGuideSheet(workbook, headerStyle, refData);
 
             Set<String> fieldsToInclude = resolveFieldsToInclude(specificFields);
 
@@ -137,7 +144,7 @@ public class AssetBulkService {
                 cell.setCellValue(fieldName);
                 cell.setCellStyle(headerStyle);
 
-                applyFieldValidation(sheet, validationHelper, fieldName, currentColumn);
+                applyFieldValidation(sheet, guideSheet, validationHelper, fieldName, currentColumn, refData);
 
                 currentColumn++;
             }
@@ -149,6 +156,139 @@ public class AssetBulkService {
             ByteArrayOutputStream out = new ByteArrayOutputStream();
             workbook.write(out);
             return out.toByteArray();
+        }
+    }
+
+    private static class TemplateReferenceData {
+        final List<String> categories = new ArrayList<>();
+        final List<String> subCategories = new ArrayList<>();
+        final Map<String, List<String>> categoryToSubs = new LinkedHashMap<>();
+        final List<String> locations = new ArrayList<>();
+        final List<String> ownershipModels = List.of("Company Owned", "Rental", "Customer Owned");
+        final List<String> statuses = new ArrayList<>();
+        final List<String> conditions = new ArrayList<>();
+    }
+
+    private TemplateReferenceData buildTemplateReferenceData(String tenantId) {
+        TemplateReferenceData data = new TemplateReferenceData();
+
+        List<AssetCategory> allCats = (tenantId != null && !tenantId.isBlank())
+                ? categoryRepository.findByTenantIdAndDeletedAtIsNullOrderBySortOrderAscIdAsc(tenantId)
+                : categoryRepository.findByDeletedAtIsNullOrderBySortOrderAscIdAsc();
+        if (allCats.isEmpty()) {
+            allCats = categoryRepository.findByDeletedAtIsNullOrderBySortOrderAscIdAsc();
+        }
+
+        Map<Long, String> parentIdToName = new LinkedHashMap<>();
+        for (AssetCategory c : allCats) {
+            if (c.getParentCategory() == null && c.getName() != null && !c.getName().isBlank() && !UNCATEGORIZED.equalsIgnoreCase(c.getName())) {
+                String catName = c.getName().trim();
+                if (!data.categories.contains(catName)) {
+                    data.categories.add(catName);
+                }
+                data.categoryToSubs.computeIfAbsent(catName, k -> new ArrayList<>());
+                if (c.getId() != null) {
+                    parentIdToName.put(c.getId(), catName);
+                }
+            }
+        }
+        for (AssetCategory c : allCats) {
+            if (c.getParentCategory() != null && c.getName() != null && !c.getName().isBlank()) {
+                String subName = c.getName().trim();
+                if (!data.subCategories.contains(subName)) {
+                    data.subCategories.add(subName);
+                }
+                String parentName = c.getParentCategory().getName() != null
+                        ? c.getParentCategory().getName().trim()
+                        : parentIdToName.get(c.getParentCategory().getId());
+                if (parentName != null && !parentName.isBlank()) {
+                    data.categoryToSubs.computeIfAbsent(parentName, k -> new ArrayList<>());
+                    if (!data.categoryToSubs.get(parentName).contains(subName)) {
+                        data.categoryToSubs.get(parentName).add(subName);
+                    }
+                }
+            }
+        }
+
+        for (AssetDropdownOption opt : dropdownOptionRepository.findByTypeOrderBySortOrderAsc("LOCATION")) {
+            if (opt.getValue() != null && !opt.getValue().isBlank() && !data.locations.contains(opt.getValue().trim())) {
+                data.locations.add(opt.getValue().trim());
+            }
+        }
+        for (AssetDropdownOption opt : dropdownOptionRepository.findByTypeOrderBySortOrderAsc("STATUS")) {
+            if (opt.getValue() != null && !opt.getValue().isBlank()) {
+                String v = opt.getValue().trim();
+                if (!"IN_INVENTORY".equalsIgnoreCase(v) && !data.statuses.contains(v)) {
+                    data.statuses.add(v);
+                }
+            }
+        }
+        for (AssetDropdownOption opt : dropdownOptionRepository.findByTypeOrderBySortOrderAsc("CONDITION")) {
+            if (opt.getValue() != null && !opt.getValue().isBlank() && !data.conditions.contains(opt.getValue().trim())) {
+                data.conditions.add(opt.getValue().trim());
+            }
+        }
+        return data;
+    }
+
+    private Sheet createValidValuesGuideSheet(Workbook workbook, CellStyle headerStyle, TemplateReferenceData data) {
+        Sheet guide = workbook.createSheet("Valid Values Guide");
+
+        Row noteRow = guide.createRow(0);
+        Cell noteCell = noteRow.createCell(0);
+        noteCell.setCellValue("IMPORTANT FOR USERS & AI TOOLS (ChatGPT/Claude): Use ONLY the exact Category, Sub-Category, Location, Ownership Model, Status, and Condition values listed below when filling the 'Assets' sheet. Never put a Sub-Category in the Category column.");
+        noteCell.setCellStyle(headerStyle);
+
+        String sampleCat = data.categories.isEmpty() ? "IT Hardware" : data.categories.get(0);
+        List<String> firstSubs = data.categoryToSubs.getOrDefault(sampleCat, Collections.emptyList());
+        String sampleSub = firstSubs.isEmpty() ? (data.subCategories.isEmpty() ? "Laptop" : data.subCategories.get(0)) : firstSubs.get(0);
+        Row exampleRow = guide.createRow(1);
+        exampleRow.createCell(0).setCellValue("Example -> Category: \"" + sampleCat + "\" | Sub-Category: \"" + sampleSub + "\"");
+
+        // Header row (index 3 => Excel row 4)
+        Row guideHeader = guide.createRow(3);
+        String[] headers = {"Category", "Valid Sub-Categories", "", "All Categories", "All Sub-Categories", "Locations", "Ownership Models", "Statuses", "Conditions"};
+        for (int i = 0; i < headers.length; i++) {
+            if (!headers[i].isEmpty()) {
+                Cell c = guideHeader.createCell(i);
+                c.setCellValue(headers[i]);
+                c.setCellStyle(headerStyle);
+            }
+        }
+
+        // Populate Category -> Valid Sub-Categories table in Cols A-B starting at row index 4
+        int treeRowIdx = 4;
+        for (Map.Entry<String, List<String>> entry : data.categoryToSubs.entrySet()) {
+            Row r = guide.getRow(treeRowIdx);
+            if (r == null) r = guide.createRow(treeRowIdx);
+            r.createCell(0).setCellValue(entry.getKey());
+            r.createCell(1).setCellValue(entry.getValue().isEmpty() ? "(No sub-categories)" : String.join(", ", entry.getValue()));
+            treeRowIdx++;
+        }
+
+        // Populate flat dropdown columns D(3), E(4), F(5), G(6), H(7), I(8) starting at row index 4 (Excel row 5)
+        writeGuideListColumn(guide, 3, data.categories);
+        writeGuideListColumn(guide, 4, data.subCategories);
+        writeGuideListColumn(guide, 5, data.locations);
+        writeGuideListColumn(guide, 6, data.ownershipModels);
+        writeGuideListColumn(guide, 7, data.statuses);
+        writeGuideListColumn(guide, 8, data.conditions);
+
+        for (int i = 0; i < headers.length; i++) {
+            if (i != 2) {
+                guide.autoSizeColumn(i);
+            }
+        }
+        return guide;
+    }
+
+    private void writeGuideListColumn(Sheet guide, int colIdx, List<String> values) {
+        int rowIdx = 4;
+        for (String v : values) {
+            Row r = guide.getRow(rowIdx);
+            if (r == null) r = guide.createRow(rowIdx);
+            r.createCell(colIdx).setCellValue(v);
+            rowIdx++;
         }
     }
 
@@ -201,10 +341,17 @@ public class AssetBulkService {
         return fieldsToInclude;
     }
 
-    private void applyFieldValidation(Sheet sheet, DataValidationHelper validationHelper, String fieldName, int currentColumn) {
+    private void applyFieldValidation(Sheet sheet, Sheet guideSheet, DataValidationHelper validationHelper,
+                                      String fieldName, int currentColumn, TemplateReferenceData refData) {
         String cleanName = fieldName.replace("*", "").trim();
         String normName = cleanName.replaceAll(NON_ALPHANUMERIC_REGEX, "").toLowerCase();
 
+        boolean isCategory = normName.equals("category") || normName.equals("assetcategory") || normName.equals("assestcategory");
+        boolean isSubCategory = normName.equals("subcategory") || normName.equals("assetsubcategory");
+        boolean isLocation = normName.equals("location") || normName.equals("assetlocation");
+        boolean isOwnership = normName.equals("ownershipmodel") || normName.equals("ownership");
+        boolean isStatus = normName.equals("status") || normName.equals("assetstatus");
+        boolean isCondition = normName.equals("condition") || normName.equals("conditionatstock") || normName.equals("assetcondition");
         boolean isPrice = normName.contains(PRICE) || normName.equals("cost") || normName.equals(VALUE)
                 || normName.equals(PURCHASEPRICE) || normName.equals(ASSETPRICE)
                 || normName.equals(PURCHASECOST);
@@ -212,7 +359,25 @@ public class AssetBulkService {
                 || normName.contains("expiry") || normName.contains("date") || normName.contains("until")))
                 || normName.equals("warrantyenddate") || normName.equals("warrantyexpirydate");
 
-        if (isPrice) {
+        if (isCategory && !refData.categories.isEmpty()) {
+            addDropdownValidation(sheet, validationHelper, currentColumn, "'Valid Values Guide'!$D$5:$D$" + (4 + refData.categories.size()),
+                    "Select Valid Category", "Pick a Category from the dropdown (see 'Valid Values Guide' tab).");
+        } else if (isSubCategory && !refData.subCategories.isEmpty()) {
+            addDropdownValidation(sheet, validationHelper, currentColumn, "'Valid Values Guide'!$E$5:$E$" + (4 + refData.subCategories.size()),
+                    "Select Valid Sub-Category", "Pick a Sub-Category matching your chosen Category (see 'Valid Values Guide' tab).");
+        } else if (isLocation && !refData.locations.isEmpty()) {
+            addDropdownValidation(sheet, validationHelper, currentColumn, "'Valid Values Guide'!$F$5:$F$" + (4 + refData.locations.size()),
+                    "Select Valid Location", "Pick a registered Location from the dropdown.");
+        } else if (isOwnership && !refData.ownershipModels.isEmpty()) {
+            addDropdownValidation(sheet, validationHelper, currentColumn, "'Valid Values Guide'!$G$5:$G$" + (4 + refData.ownershipModels.size()),
+                    "Select Ownership Model", "Pick Company Owned, Rental, or Customer Owned.");
+        } else if (isStatus && !refData.statuses.isEmpty()) {
+            addDropdownValidation(sheet, validationHelper, currentColumn, "'Valid Values Guide'!$H$5:$H$" + (4 + refData.statuses.size()),
+                    "Select Asset Status", "Pick a valid Status from the dropdown.");
+        } else if (isCondition && !refData.conditions.isEmpty()) {
+            addDropdownValidation(sheet, validationHelper, currentColumn, "'Valid Values Guide'!$I$5:$I$" + (4 + refData.conditions.size()),
+                    "Select Condition", "Pick a valid Condition from the dropdown.");
+        } else if (isPrice) {
             // Price validation: Decimal >= 0
             DataValidationConstraint constraint = validationHelper.createDecimalConstraint(
                     DataValidationConstraint.OperatorType.GREATER_OR_EQUAL, "0", null);
@@ -235,6 +400,20 @@ public class AssetBulkService {
 
             sheet.addValidationData(validation);
         }
+    }
+
+    private void addDropdownValidation(Sheet sheet, DataValidationHelper validationHelper, int colIndex,
+                                       String formulaRange, String promptTitle, String promptMessage) {
+        DataValidationConstraint constraint = validationHelper.createFormulaListConstraint(formulaRange);
+        CellRangeAddressList addressList = new CellRangeAddressList(1, 1000, colIndex, colIndex);
+        DataValidation validation = validationHelper.createValidation(constraint, addressList);
+        validation.setSuppressDropDownArrow(true);
+        validation.setErrorStyle(DataValidation.ErrorStyle.WARNING);
+        validation.createPromptBox(promptTitle, promptMessage);
+        validation.setShowPromptBox(true);
+        validation.createErrorBox("Unrecognized Value", "Please select a value from the dropdown or check 'Valid Values Guide'.");
+        validation.setShowErrorBox(true);
+        sheet.addValidationData(validation);
     }
 
     public ResponseEntity<Object> importAssets(MultipartFile file, String userId) throws Exception {

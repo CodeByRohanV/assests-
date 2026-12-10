@@ -46,7 +46,7 @@ public class AssetImportService {
     public static String canonicalize(String name) {
         if (name == null) return "";
         String norm = name.replaceAll("[^a-zA-Z0-9]", "").toLowerCase();
-        if (norm.equals("category") || norm.equals("assetcategory")) return "Category";
+        if (norm.equals("category") || norm.equals("assetcategory") || norm.equals("assestcategory")) return "Category";
         if (norm.equals("subcategory") || norm.equals("subcat")) return "Sub-category";
         if (norm.equals("assetmodelname") || norm.equals("assetmodel") || norm.equals("model") || norm.equals("modelname")) return "Asset Model Name";
         if (norm.equals("configuration") || norm.equals("configurations") || norm.equals("config")) return "Configurations";
@@ -73,7 +73,7 @@ public class AssetImportService {
 
         response.setTotalRows(rows.size());
 
-        List<AssetCategory> allCategories = categoryRepository.findAll();
+        List<AssetCategory> allCategories = loadActiveCategories(tenantId);
         List<Employee> allEmployees = employeeRepository.findAll();
         List<AssetVendor> allVendors = vendorRepository.findAll();
 
@@ -191,11 +191,35 @@ public class AssetImportService {
                 }
             }
 
-            // 5. Category existence check
+            // 5. Category & Sub-category existence check (including Sub-Category-in-Category swap detection)
+            String subCatStr = mapped.get("Sub-category");
             if (!isEmpty(category)) {
-                boolean catExists = allCategories.stream().anyMatch(c -> c.getName() != null && c.getName().equalsIgnoreCase(category.trim()));
-                if (!catExists) {
-                    rowVal.getWarnings().add("Category '" + category + "' is not yet registered; will be assigned to Uncategorized or auto-created.");
+                AssetCategory topMatch = allCategories.stream()
+                        .filter(c -> c.getParentCategory() == null && c.getName() != null && c.getName().equalsIgnoreCase(category.trim()))
+                        .findFirst()
+                        .orElse(null);
+
+                if (topMatch == null) {
+                    AssetCategory subAsCat = allCategories.stream()
+                            .filter(c -> c.getParentCategory() != null && c.getName() != null && c.getName().equalsIgnoreCase(category.trim()))
+                            .findFirst()
+                            .orElse(null);
+                    if (subAsCat != null) {
+                        String parentName = subAsCat.getParentCategory().getName() != null
+                                ? subAsCat.getParentCategory().getName()
+                                : "its parent Category";
+                        rowVal.getWarnings().add("'" + category + "' is a Sub-Category under '" + parentName + "', not a top-level Category. Map it above before importing.");
+                    } else {
+                        rowVal.getWarnings().add("Category '" + category + "' is not registered; map it above or it will be assigned to Uncategorized.");
+                    }
+                } else if (!isEmpty(subCatStr)) {
+                    final Long parentId = topMatch.getId();
+                    boolean subExists = allCategories.stream().anyMatch(c ->
+                            c.getName() != null && c.getName().equalsIgnoreCase(subCatStr.trim()) &&
+                            c.getParentCategory() != null && Objects.equals(c.getParentCategory().getId(), parentId));
+                    if (!subExists) {
+                        rowVal.getWarnings().add("Sub-Category '" + subCatStr + "' is not under '" + topMatch.getName() + "'; map it above or it will be auto-created.");
+                    }
                 }
             }
 
@@ -290,7 +314,7 @@ public class AssetImportService {
 
         String effectiveUserId = (userId != null && !userId.isBlank()) ? userId : "ADMIN";
 
-        List<AssetCategory> allCategories = categoryRepository.findAll();
+        List<AssetCategory> allCategories = loadActiveCategories(tenantId);
         List<Employee> allEmployees = employeeRepository.findAll();
         List<AssetVendor> allVendors = vendorRepository.findAll();
 
@@ -362,22 +386,25 @@ public class AssetImportService {
             }
 
             try {
-                // Find or prepare Category
+                // Find or prepare Category (match top-level category first)
                 AssetCategory category = allCategories.stream()
-                        .filter(c -> c.getName() != null && c.getName().equalsIgnoreCase(categoryName.trim()))
+                        .filter(c -> c.getParentCategory() == null && c.getName() != null && c.getName().equalsIgnoreCase(categoryName.trim()))
                         .findFirst()
                         .orElse(null);
 
                 if (category == null) {
                     // Fallback to Uncategorized or create new category
                     AssetCategory uncategorized = allCategories.stream()
-                            .filter(c -> c.getName() != null && c.getName().equalsIgnoreCase("Uncategorized"))
+                            .filter(c -> c.getParentCategory() == null && c.getName() != null && c.getName().equalsIgnoreCase("Uncategorized"))
                             .findFirst()
                             .orElse(null);
                     if (uncategorized == null) {
                         uncategorized = new AssetCategory();
                         uncategorized.setName("Uncategorized");
                         uncategorized.setActive(true);
+                        if (tenantId != null && !tenantId.isBlank()) {
+                            uncategorized.setTenantId(tenantId);
+                        }
                         uncategorized = categoryRepository.save(uncategorized);
                         allCategories.add(uncategorized);
                     }
@@ -399,6 +426,9 @@ public class AssetImportService {
                         subCategory.setName(subCatName.trim());
                         subCategory.setParentCategory(category);
                         subCategory.setActive(true);
+                        if (tenantId != null && !tenantId.isBlank()) {
+                            subCategory.setTenantId(tenantId);
+                        }
                         subCategory = categoryRepository.save(subCategory);
                         allCategories.add(subCategory);
                     }
@@ -644,6 +674,16 @@ public class AssetImportService {
         dto.setErrorReportJson(h.getErrorReportJson());
         dto.setCreatedAssetTagsJson(h.getCreatedAssetTagsJson());
         return dto;
+    }
+
+    private List<AssetCategory> loadActiveCategories(String tenantId) {
+        List<AssetCategory> list = (tenantId != null && !tenantId.isBlank())
+                ? categoryRepository.findByTenantIdAndDeletedAtIsNullOrderBySortOrderAscIdAsc(tenantId)
+                : categoryRepository.findByDeletedAtIsNullOrderBySortOrderAscIdAsc();
+        if (list.isEmpty()) {
+            list = categoryRepository.findByDeletedAtIsNullOrderBySortOrderAscIdAsc();
+        }
+        return list;
     }
 
     private String generateBatchId() {

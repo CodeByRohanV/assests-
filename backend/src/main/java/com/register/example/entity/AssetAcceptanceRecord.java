@@ -73,6 +73,9 @@ public class AssetAcceptanceRecord {
     @Column(name = "pdf_s3_key", length = 500)
     private String pdfS3Key;
 
+    @Column(name = "acceptance_method", length = 30)
+    private String acceptanceMethod;
+
     @PrePersist
     protected void onCreate() {
         if (acceptedAt == null) {
@@ -139,4 +142,7 @@ public class AssetAcceptanceRecord {
 
     public String getPdfS3Key() { return pdfS3Key; }
     public void setPdfS3Key(String pdfS3Key) { this.pdfS3Key = pdfS3Key; }
+
+    public String getAcceptanceMethod() { return acceptanceMethod; }
+    public void setAcceptanceMethod(String acceptanceMethod) { this.acceptanceMethod = acceptanceMethod; }
 }

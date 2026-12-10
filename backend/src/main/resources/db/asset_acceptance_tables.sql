@@ -40,6 +40,7 @@ CREATE TABLE IF NOT EXISTS asset_acceptance_records (
     ip_address VARCHAR(100) NULL,
     user_agent VARCHAR(500) NULL,
     pdf_s3_key VARCHAR(500) NULL,
+    acceptance_method VARCHAR(30) NULL,
     PRIMARY KEY (id),
     UNIQUE KEY uk_acceptance_record_allocation (allocation_id),
     INDEX idx_acceptance_record_tenant_emp (tenant_id, employee_id),

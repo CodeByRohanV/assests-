@@ -9,8 +9,7 @@ import {
   FiSettings,
   FiLogOut,
   FiCheckSquare,
-  FiFileText,
-  FiSidebar
+  FiFileText
 } from 'react-icons/fi';
 import { clearSSOToken } from '../auth/SSOHandler';
 import assetLogo from '../assets/asset_logo.svg';
@@ -60,26 +59,6 @@ const buildNavItems = () => NAV_ITEMS;
 const AssetLayout = ({ children }) => {
   const location = useLocation();
   const navigate = useNavigate();
-
-  const [isCollapsed, setIsCollapsed] = useState(() => {
-    try {
-      return localStorage.getItem('asset_sidebar_collapsed') === 'true';
-    } catch {
-      return false;
-    }
-  });
-
-  const toggleSidebar = () => {
-    setIsCollapsed((prev) => {
-      const next = !prev;
-      try {
-        localStorage.setItem('asset_sidebar_collapsed', String(next));
-      } catch {
-        // Ignore storage errors
-      }
-      return next;
-    });
-  };
 
   const [hoveredNavId, setHoveredNavId] = useState(null);
   const hoverTimeoutRef = useRef(null);
@@ -133,22 +112,13 @@ const AssetLayout = ({ children }) => {
   };
 
   return (
-    <div className={`asset-app-container ${isCollapsed ? 'sidebar-collapsed' : ''}`}>
+    <div className="asset-app-container">
       {/* Enterprise Sidebar */}
       <aside className="asset-sidebar">
         <div className="asset-sidebar-brand">
           <Link to="/dashboard" className="asset-brand-link" title="Assets - Inventory Management">
             <img src={assetLogo} alt="Assets" className="asset-sidebar-logo-img" />
           </Link>
-          <button
-            type="button"
-            className="asset-sidebar-toggle-btn"
-            onClick={toggleSidebar}
-            title={isCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
-            aria-label={isCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
-          >
-            <FiSidebar />
-          </button>
         </div>
 
         <nav className="asset-sidebar-menu">

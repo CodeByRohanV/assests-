@@ -53,6 +53,15 @@ public class AssetAcceptanceTermsSeeder implements CommandLineRunner {
             true
         );
 
+        // Idempotently backfill logo_url on rohan v1 test template only when null/blank
+        templateRepository.findFirstByTenantIdIgnoreCaseAndIsActiveTrueOrderByVersionDesc("rohan")
+                .filter(t -> Boolean.TRUE.equals(t.getIsTestData()))
+                .filter(t -> t.getLogoUrl() == null || t.getLogoUrl().isBlank())
+                .ifPresent(t -> {
+                    t.setLogoUrl("/logos/xevyte.png");
+                    templateRepository.save(t);
+                });
+
         seedIfMissing(
             DEFAULT_TENANT,
             1,

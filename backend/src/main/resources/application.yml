@@ -76,7 +76,9 @@ features:
 
 asset:
   acceptance:
-    enforced: ${ASSET_ACCEPTANCE_ENFORCED:false}
+    enforced: ${ASSET_ACCEPTANCE_ENFORCED:true}
+    pdf:
+      strip-employee-id-prefix: ${ASSET_ACCEPTANCE_PDF_STRIP_PREFIX:true}
 
 # ---------------- HRMS INTEGRATION ----------------
 hrms:

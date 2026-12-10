@@ -327,7 +327,7 @@ public class AssetAcceptanceService {
         preview.put("companyLegalName", tpl.getCompanyLegalName());
         preview.put("companyAddress", tpl.getCompanyAddress());
         preview.put("companyEmail", tpl.getCompanyEmail());
-        preview.put("logoUrl", tpl.getLogoUrl());
+        preview.put("logoUrl", resolveBrowserLogoUrl(tpl.getLogoUrl()));
         preview.put("asset", assetDetails);
 
         teamSecurityHelper.stripFinancialKeysInPlace(preview);
@@ -379,6 +379,55 @@ public class AssetAcceptanceService {
                         "No acceptance record found for this allocation"));
     }
 
+    public record PdfRecordContext(AssetAcceptanceRecord record, AssetAcceptanceTermsTemplate template) {}
+
+    @Transactional(readOnly = true)
+    public PdfRecordContext getAcceptanceRecordAndTemplateForPdf(Long assetId, HttpServletRequest request) {
+        AssetAcceptanceRecord record = getAcceptanceRecordForAsset(assetId, request);
+        AssetAcceptanceTermsTemplate template = templateRepository.findById(record.getTemplateId()).orElse(null);
+        return new PdfRecordContext(record, template);
+    }
+
+    public byte[] loadLogoBytes(String logoUrl) {
+        if (logoUrl == null || logoUrl.isBlank()) {
+            return null;
+        }
+        String trimmed = logoUrl.trim();
+        if (trimmed.startsWith("/logos/") || trimmed.startsWith("classpath:")) {
+            String cpPath = trimmed.startsWith("classpath:")
+                    ? trimmed.substring("classpath:".length()).replaceFirst("^/+", "")
+                    : "static" + trimmed;
+            try {
+                org.springframework.core.io.ClassPathResource res = new org.springframework.core.io.ClassPathResource(cpPath);
+                if (res.exists()) {
+                    try (java.io.InputStream is = res.getInputStream()) {
+                        return is.readAllBytes();
+                    }
+                }
+            } catch (Exception ignored) {
+            }
+        }
+        return null;
+    }
+
+    private String resolveBrowserLogoUrl(String logoUrl) {
+        if (logoUrl == null || logoUrl.isBlank()) {
+            return null;
+        }
+        String trimmed = logoUrl.trim();
+        if (trimmed.startsWith("http://") || trimmed.startsWith("https://") || trimmed.startsWith("data:")) {
+            return trimmed;
+        }
+        byte[] bytes = loadLogoBytes(trimmed);
+        if (bytes != null && bytes.length > 0) {
+            String mime = trimmed.toLowerCase().endsWith(".jpg") || trimmed.toLowerCase().endsWith(".jpeg")
+                    ? "image/jpeg"
+                    : "image/png";
+            return "data:" + mime + ";base64," + java.util.Base64.getEncoder().encodeToString(bytes);
+        }
+        return null;
+    }
+
     @Transactional(readOnly = true)
     public Page<AssetAcceptanceRecord> listAcceptanceRecordsForAdmin(int page, int size, HttpServletRequest request) {
         String callerId = requireCallerId();
@@ -399,16 +448,10 @@ public class AssetAcceptanceService {
                                                       String callerId,
                                                       String tenantId,
                                                       Boolean accepted,
-                                                      String typedSignature,
                                                       Integer termsVersion,
                                                       HttpServletRequest request) {
         if (!Boolean.TRUE.equals(accepted)) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Acceptance checkbox must be ticked");
-        }
-        String cleanSignature = normalizeWhitespace(typedSignature);
-        if (cleanSignature.length() < 2) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
-                    "Typed signature must be at least 2 characters");
         }
 
         AssetAcceptanceTermsTemplate tpl;
@@ -426,16 +469,11 @@ public class AssetAcceptanceService {
         AuthoritativeEmployeeName authName = resolveAuthoritativeName(
                 allocation.getRawEmployeeId(), callerId, tenantId, request);
 
-        boolean nameVerified;
-        if (authName.fullName() != null) {
-            if (!normalizeWhitespace(authName.fullName()).equalsIgnoreCase(cleanSignature)) {
-                throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
-                        "Typed signature does not match your registered employee name");
-            }
-            nameVerified = true;
-        } else {
-            nameVerified = false;
+        String resolvedFullName = authName.fullName() != null ? normalizeWhitespace(authName.fullName()) : null;
+        if (resolvedFullName != null && resolvedFullName.isEmpty()) {
+            resolvedFullName = null;
         }
+        boolean nameVerified = resolvedFullName != null;
 
         Map<String, Object> assetSnapshot = buildSanitizedAssetDetails(allocation, tenantId);
         String assetSnapshotJson;
@@ -450,13 +488,14 @@ public class AssetAcceptanceService {
         record.setAllocationId(allocation.getId());
         record.setAssetId(allocation.getAsset().getId());
         record.setEmployeeId(allocation.getRawEmployeeId());
-        record.setEmployeeName(authName.fullName());
+        record.setEmployeeName(resolvedFullName);
         record.setTemplateId(tpl.getId());
         record.setTermsVersion(tpl.getVersion());
         record.setTermsTextSnapshot(renderTermsSnapshot(tpl));
         record.setCompanyLegalNameSnapshot(tpl.getCompanyLegalName());
         record.setAssetSnapshotJson(assetSnapshotJson);
-        record.setTypedSignature(cleanSignature);
+        record.setAcceptanceMethod("CHECKBOX");
+        record.setTypedSignature(resolvedFullName != null ? resolvedFullName : "ELECTRONIC ACCEPTANCE");
         record.setSignatureNameVerified(nameVerified);
         record.setAcceptedCheckbox(true);
         record.setAcceptedAt(LocalDateTime.now());

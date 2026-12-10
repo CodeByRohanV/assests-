@@ -1816,7 +1816,7 @@ const AssetMaster = ({ onAssetChange, viewContext }) => {
                 asset: { id: allocateAsset.id },
                 employee: targetEmployee,
                 conditionAtIssue: allocateForm.conditionAtIssue,
-                expectedReturnDate: allocateForm.expectedReturnDate,
+                expectedReturnDate: allocateForm.expectedReturnDate || null,
                 dynamicValues: {} // Pass empty or current if needed
             };
 
@@ -3840,8 +3840,18 @@ const AssetMaster = ({ onAssetChange, viewContext }) => {
                             <div className="ealm-form-group" style={{ marginTop: '20px' }}>
                                 <label>Expected Return Date (Optional)</label>
                                 <MaterialDatePicker
-                                    value={allocateForm.expectedReturnDate}
-                                    onChange={(date) => setAllocateForm({ ...allocateForm, expectedReturnDate: date })}
+                                    value={allocateForm.expectedReturnDate ? new Date(allocateForm.expectedReturnDate) : null}
+                                    onChange={(date) => {
+                                        if (!date) {
+                                            setAllocateForm({ ...allocateForm, expectedReturnDate: '' });
+                                            return;
+                                        }
+                                        const dObj = date instanceof Date ? date : new Date(date);
+                                        const y = dObj.getFullYear();
+                                        const m = String(dObj.getMonth() + 1).padStart(2, '0');
+                                        const d = String(dObj.getDate()).padStart(2, '0');
+                                        setAllocateForm({ ...allocateForm, expectedReturnDate: `${y}-${m}-${d}` });
+                                    }}
                                     placeholder="Select date"
                                     disabled={false}
                                     minDate={new Date()}
