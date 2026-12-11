@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
-import axios from 'axios';
+import api from '../../../api';
 import './ProcurementV2.css';
 
 const formatINR = (val) => {
@@ -39,22 +39,17 @@ export default function DisposalDetailPage() {
     const [rejectModalOpen, setRejectModalOpen] = useState(false);
     const [rejectReason, setRejectReason] = useState('');
 
-    const token = localStorage.getItem('token') || sessionStorage.getItem('token') || '';
-
     const fetchDisposal = async () => {
         try {
             setLoading(true);
-            const headers = { 'X-Tenant-ID': sessionStorage.getItem('tenantId') || 'rohan-local-dev' };
-            if (token) headers['Authorization'] = `Bearer ${token}`;
-
             if (disposalNumber) {
-                const res = await axios.get(`/api/procurement-v2/disposal/${disposalNumber}`, { headers });
+                const res = await api.get(`/procurement-v2/disposal/${disposalNumber}`);
                 setDisposal(res.data);
             } else {
-                const listRes = await axios.get('/api/procurement-v2/disposal?page=0&size=1', { headers });
+                const listRes = await api.get('/procurement-v2/disposal?page=0&size=1');
                 const first = listRes.data?.content?.[0] || null;
                 if (first?.disposalNumber) {
-                    const detailRes = await axios.get(`/api/procurement-v2/disposal/${first.disposalNumber}`, { headers });
+                    const detailRes = await api.get(`/procurement-v2/disposal/${first.disposalNumber}`);
                     setDisposal(detailRes.data);
                 } else {
                     setDisposal(null);
@@ -76,9 +71,7 @@ export default function DisposalDetailPage() {
         if (!disposal?.id) return;
         try {
             setActionLoading(true);
-            const headers = { 'X-Tenant-ID': 'rohan-local-dev' };
-            if (token) headers['Authorization'] = `Bearer ${token}`;
-            await axios.post(`/api/procurement-v2/disposal/${disposal.id}/approve`, {}, { headers });
+            await api.post(`/procurement-v2/disposal/${disposal.id}/approve`, {});
             await fetchDisposal();
         } catch (err) {
             console.error('Approve failed:', err);
@@ -92,9 +85,7 @@ export default function DisposalDetailPage() {
         if (!disposal?.id || !rejectReason.trim()) return;
         try {
             setActionLoading(true);
-            const headers = { 'X-Tenant-ID': 'rohan-local-dev' };
-            if (token) headers['Authorization'] = `Bearer ${token}`;
-            await axios.post(`/api/procurement-v2/disposal/${disposal.id}/reject`, { reason: rejectReason }, { headers });
+            await api.post(`/procurement-v2/disposal/${disposal.id}/reject`, { reason: rejectReason });
             setRejectModalOpen(false);
             setRejectReason('');
             await fetchDisposal();
@@ -110,9 +101,7 @@ export default function DisposalDetailPage() {
         if (!disposal?.id || !commentText.trim()) return;
         try {
             setActionLoading(true);
-            const headers = { 'X-Tenant-ID': 'rohan-local-dev' };
-            if (token) headers['Authorization'] = `Bearer ${token}`;
-            await axios.post(`/api/procurement-v2/disposal/${disposal.id}/comment`, { comment: commentText }, { headers });
+            await api.post(`/procurement-v2/disposal/${disposal.id}/comment`, { comment: commentText });
             setCommentModalOpen(false);
             setCommentText('');
             alert('Comment added to disposal audit log.');

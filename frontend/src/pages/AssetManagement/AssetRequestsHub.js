@@ -10,7 +10,7 @@ const AssetRequestsHub = ({ initialTab }) => {
   const location = useLocation();
   const navigate = useNavigate();
 
-  const currentEmpId = sessionStorage.getItem('employeeId') || localStorage.getItem('employeeId') || 'rohan_EMP001';
+  const currentEmpId = sessionStorage.getItem('employeeId') || localStorage.getItem('employeeId') || '';
   const currentRole = (sessionStorage.getItem('role') || localStorage.getItem('role') || 'ADMIN').toUpperCase();
 
   const isManagerOrAdmin = Boolean(

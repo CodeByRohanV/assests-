@@ -37,8 +37,8 @@ const PRIORITIES = [
 ];
 
 const AssetRequestDrawer = ({ isOpen, onClose, onSuccess, initialDraft = null }) => {
-  const currentEmpId = sessionStorage.getItem('employeeId') || localStorage.getItem('employeeId') || 'rohan_EMP001';
-  const currentEmpName = sessionStorage.getItem('employeeName') || localStorage.getItem('employeeName') || 'Rohan Admin';
+  const currentEmpId = sessionStorage.getItem('employeeId') || localStorage.getItem('employeeId') || '';
+  const currentEmpName = sessionStorage.getItem('employeeName') || localStorage.getItem('employeeName') || '';
   const currentRole = (sessionStorage.getItem('role') || localStorage.getItem('role') || 'ADMIN').toUpperCase();
   const isHRorAdmin = currentRole === 'ADMIN' || currentRole === 'HR' || currentRole === 'MANAGER';
 

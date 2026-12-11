@@ -1,4 +1,5 @@
 const SYSTEM_PREFIXES = new Set([
+    'assets', 'assetstest',
     'hrms', 'hrmstest',
     'workspace', 'workspacetest',
     'people', 'peopletest',

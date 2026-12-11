@@ -21,8 +21,8 @@ const MyAssetRequests = () => {
     const [timelineRequestId, setTimelineRequestId] = useState(null);
 
     const token = sessionStorage.getItem("token") || localStorage.getItem("token");
-    const employeeId = sessionStorage.getItem("employeeId") || localStorage.getItem("employeeId") || 'rohan_EMP001';
-    const employeeName = sessionStorage.getItem("employeeName") || localStorage.getItem("employeeName") || 'Rohan Admin';
+    const employeeId = sessionStorage.getItem("employeeId") || localStorage.getItem("employeeId") || '';
+    const employeeName = sessionStorage.getItem("employeeName") || localStorage.getItem("employeeName") || '';
 
     useEffect(() => {
         fetchMyAssets();
